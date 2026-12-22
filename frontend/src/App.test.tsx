@@ -1,0 +1,146 @@
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { act, cleanup, render, screen, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { afterEach, describe, expect, test, vi } from 'vitest'
+// The response the Go tests check, so both sides agree on its shape.
+import sampleFile from '../../backend/internal/api/testdata/users-2025-05-18.json'
+import type { UsersResponse } from './api'
+import { App } from './App'
+
+const sample = sampleFile as UsersResponse
+
+afterEach(() => {
+  cleanup()
+  vi.useRealTimers()
+  vi.unstubAllGlobals()
+})
+
+const ok = (body: UsersResponse) => () => Response.json(body)
+const failure = (status: number, error?: string) => () => Response.json({ error }, { status })
+
+/** Renders the page at an address. Requests get the replies in turn; the last one repeats. */
+function renderApp({ address = '/', replies = [ok(sample)] } = {}) {
+  window.history.replaceState(null, '', address)
+  const queue = [...replies]
+  const fetchMock = vi.fn<(url: string) => Promise<Response>>(async () =>
+    (queue.length > 1 ? queue.shift()! : queue[0]!)(),
+  )
+  vi.stubGlobal('fetch', fetchMock)
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false, networkMode: 'always' } } })
+  render(
+    <QueryClientProvider client={client}>
+      <App />
+    </QueryClientProvider>,
+  )
+  return fetchMock
+}
+
+/** The body rows once loaded, each as the text of its cells. */
+async function tableRows() {
+  await screen.findByRole('row', { name: /Foo Bar1/ })
+  const [, body] = within(screen.getByRole('table')).getAllByRole('rowgroup')
+  return within(body!)
+    .getAllByRole('row')
+    .map((row) => Array.from(row.children, (cell) => cell.textContent))
+}
+
+describe('the table', () => {
+  test('has the columns and rows of the assignment, in its order', async () => {
+    renderApp()
+    const rows = await tableRows()
+
+    expect(screen.getAllByRole('columnheader').map((heading) => heading.textContent)).toEqual([
+      'Human User',
+      'Create Date',
+      'Password Changed Date',
+      'Days since change',
+      'Last Access Date',
+      'Days since access',
+      'MFA',
+    ])
+    expect(rows.map((row) => row[0])).toEqual([
+      'Foo Bar1',
+      'Foo1 Bar1',
+      'Foo2 Bar2',
+      'Foo3 Bar3',
+      'Foo Bar4',
+      'Human1',
+      'Human2',
+      'Human3',
+    ])
+    expect(rows[0]).toEqual(['Foo Bar1', 'Oct 1 2020', 'Oct 1 2021', '1325', 'Jan 4 2025', '134', 'Yes'])
+  })
+})
+
+describe('the date counted to', () => {
+  test('is today, as the API sees it, unless the address names one', async () => {
+    const fetchMock = renderApp()
+    await screen.findByText('Counted to May 18 2025 (UTC)')
+    expect(fetchMock.mock.calls[0]![0]).toBe('/api/users')
+  })
+
+  test('is passed on from the address', async () => {
+    const fetchMock = renderApp({ address: '/?asOf=2025-05-18' })
+    await tableRows()
+    expect(fetchMock.mock.calls[0]![0]).toBe('/api/users?asOf=2025-05-18')
+  })
+
+  test('shows what is wrong with an unusable date and offers a way back', async () => {
+    renderApp({ address: '/?asOf=2025-02-30', replies: [failure(400, 'asOf must be one real date')] })
+    const alert = await screen.findByRole('alert')
+    expect(alert.textContent).toContain('asOf must be one real date')
+    expect(within(alert).getByRole('link', { name: 'Show today' }).getAttribute('href')).toBe('/')
+    expect(within(alert).queryByRole('button', { name: 'Try again' })).toBeNull()
+  })
+})
+
+describe('staying live', () => {
+  const nextDay: UsersResponse = {
+    ...sample,
+    asOf: '2025-05-19',
+    users: sample.users.map((user) => ({ ...user, daysSincePasswordChange: user.daysSincePasswordChange! + 1 })),
+  }
+
+  test('an open page moves on by itself when the day changes', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    renderApp({ replies: [ok(sample), ok(nextDay)] })
+    expect((await tableRows())[0]![3]).toBe('1325')
+
+    await act(() => vi.advanceTimersByTimeAsync(60_000))
+
+    expect((await tableRows())[0]![3]).toBe('1326')
+    screen.getByText('Counted to May 19 2025 (UTC)')
+  })
+
+  test('a failed refresh keeps the rows, says so, and is made good by the next one', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    renderApp({ replies: [ok(sample), failure(500), ok(nextDay)] })
+    await tableRows()
+
+    await act(() => vi.advanceTimersByTimeAsync(60_000))
+    expect(screen.getByRole('alert').textContent).toBe('Could not refresh. These counts are for May 18 2025 (UTC).')
+    expect(await tableRows()).toHaveLength(8)
+
+    await act(() => vi.advanceTimersByTimeAsync(60_000))
+    expect(screen.queryByRole('alert')).toBeNull()
+    screen.getByText('Counted to May 19 2025 (UTC)')
+  })
+
+  test('counts to a fixed date are not asked for again', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    const fetchMock = renderApp({ address: '/?asOf=2025-05-18' })
+    await tableRows()
+    await act(() => vi.advanceTimersByTimeAsync(180_000))
+    expect(fetchMock).toHaveBeenCalledTimes(1)
+  })
+})
+
+test('a failed first load can be tried again', async () => {
+  renderApp({ replies: [failure(500), ok(sample)] })
+  const alert = await screen.findByRole('alert')
+  expect(alert.textContent).toContain('The API answered with status 500.')
+
+  await userEvent.click(within(alert).getByRole('button', { name: 'Try again' }))
+
+  expect(await tableRows()).toHaveLength(8)
+})
