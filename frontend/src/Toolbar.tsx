@@ -37,7 +37,7 @@ export function Toolbar({ users, shown, filters, onFilter }: Props) {
           {options.map((option) => (
             <label
               key={option.value}
-              className="cursor-pointer rounded-md px-3 py-1 text-soft transition-colors hover:text-ink has-checked:bg-surface has-checked:font-medium has-checked:text-ink has-checked:shadow-sm has-checked:ring-1 has-checked:ring-line has-focus-visible:outline-2 has-focus-visible:outline-accent"
+              className="cursor-pointer rounded-md px-3 py-1 text-soft transition-colors hover:text-ink has-checked:bg-ink has-checked:font-medium has-checked:text-surface has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-accent forced-colors:has-checked:border"
             >
               <input
                 type="radio"

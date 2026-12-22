@@ -45,7 +45,7 @@ async function tableRows() {
 }
 
 /** The day the page says its counts belong to. */
-const countedTo = () => /Counted to (.+?) \(UTC\)/.exec(document.body.textContent)?.[1]
+const countedTo = () => /Days counted to (.+?) \(UTC\)/.exec(document.body.textContent)?.[1]
 
 describe('the table', () => {
   test('has the columns and rows of the assignment, in its order', async () => {
@@ -222,6 +222,13 @@ describe('the date counted to', () => {
     expect(screen.getByRole('link', { name: 'Today' }).getAttribute('href')).toBe('/')
   })
 
+  test('explains a date that is both impossible and later than the day counted to', async () => {
+    const earlier = { ...sample, asOf: '2020-12-31' }
+    renderApp({ address: '/?asOf=2020-12-31', replies: [ok(earlier)] })
+    const row = (await tableRows()).find(([name]) => name === 'Foo3 Bar3')
+    expect(row![4]).toBe('Jan 3 2022Before create dateAfter Dec 31 2020')
+  })
+
   test('shows what is wrong with an unusable date and offers a way back', async () => {
     renderApp({ address: '/?asOf=2025-02-30', replies: [failure(400, 'asOf must be one real date')] })
     const alert = await screen.findByRole('alert')
@@ -274,12 +281,32 @@ describe('staying live', () => {
   })
 })
 
-test('a failed first load can be tried again', async () => {
-  renderApp({ replies: [failure(500), ok(sample)] })
-  const alert = await screen.findByRole('alert')
-  expect(alert.textContent).toContain('The API answered with status 500.')
+describe('a failed first load', () => {
+  test('can be tried again without losing the keyboard position', async () => {
+    renderApp({ replies: [failure(500), ok(sample)] })
+    const alert = await screen.findByRole('alert')
+    expect(alert.textContent).toContain('The API answered with status 500.')
 
-  await userEvent.click(within(alert).getByRole('button', { name: 'Try again' }))
+    await userEvent.click(within(alert).getByRole('button', { name: 'Try again' }))
 
-  expect(await tableRows()).toHaveLength(8)
+    expect(await tableRows()).toHaveLength(8)
+    expect(document.activeElement).toBe(screen.getByRole('main'))
+  })
+
+  test('keeps its message on screen until then', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    const fetchMock = renderApp({ replies: [failure(500)] })
+    const alert = await screen.findByRole('alert')
+    await act(() => vi.advanceTimersByTimeAsync(180_000))
+    expect(alert.isConnected).toBe(true)
+    expect(fetchMock).toHaveBeenCalledTimes(1)
+  })
+
+  test('is explained in our words when the API cannot be reached', async () => {
+    const unreachable = () => {
+      throw new TypeError('Failed to fetch')
+    }
+    renderApp({ replies: [unreachable] })
+    expect((await screen.findByRole('alert')).textContent).toContain('The API could not be reached.')
+  })
 })

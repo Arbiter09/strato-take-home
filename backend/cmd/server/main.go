@@ -1,4 +1,4 @@
-// Command server runs the user access API.
+// Command server runs the users API.
 package main
 
 import (

@@ -1,5 +1,5 @@
 import { CalendarClock, CloudOff, RotateCw, TriangleAlert } from 'lucide-react'
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { ApiError } from './api'
 import { FilterCards, FilterCardsPlaceholder } from './FilterCards'
 import { formatDate } from './format'
@@ -13,13 +13,20 @@ export function App() {
   const asOf = new URLSearchParams(window.location.search).get('asOf')
   const { data, error, refetch } = useUsers(asOf)
   const [filters, setFilters] = useState(NO_FILTERS)
+  const mainRef = useRef<HTMLElement>(null)
+
+  function retry() {
+    // The button is about to disappear, so keep keyboard users in place.
+    mainRef.current?.focus()
+    void refetch()
+  }
 
   return (
     <>
       <PageHeader asOf={asOf}>
         {data ? (
           <>
-            <p className="text-2xl font-semibold tracking-tight sm:text-3xl">
+            <p className="text-2xl font-semibold tracking-tight text-balance sm:text-3xl">
               {summarize(data.users).map((sentence) => (
                 <span key={sentence} className="block">
                   {sentence}{' '}
@@ -34,7 +41,11 @@ export function App() {
       </PageHeader>
 
       {/* Pulled up so that the cards overlap the dark band. */}
-      <main className="mx-auto -mt-12 max-w-6xl space-y-4 px-4 pb-12 sm:px-6">
+      <main
+        ref={mainRef}
+        tabIndex={-1}
+        className="mx-auto -mt-12 max-w-6xl space-y-4 px-4 pb-12 outline-none sm:px-6"
+      >
         {/* Data comes first: after a failed refresh there is an error, but the
             rows already on screen are still worth showing. */}
         {data ? (
@@ -52,7 +63,7 @@ export function App() {
             <UsersTable data={data} filters={filters} onFilter={setFilters} />
           </>
         ) : error ? (
-          <LoadError error={error} onRetry={() => void refetch()} />
+          <LoadError error={error} onRetry={retry} />
         ) : (
           <>
             <FilterCardsPlaceholder />
@@ -79,7 +90,7 @@ function CountedTo({ date, fixed, refreshing }: { date: string; fixed: boolean; 
         refreshing && (
           <span className={badge}>
             <span className="relative flex size-2" aria-hidden="true">
-              <span className="absolute size-full rounded-full bg-emerald-400 opacity-75 motion-safe:animate-ping" />
+              <span className="absolute size-full rounded-full bg-emerald-400 opacity-75 motion-safe:animate-[ping_1s_cubic-bezier(0,0,0.2,1)_5]" />
               <span className="size-full rounded-full bg-emerald-400" />
             </span>
             Live
@@ -87,7 +98,7 @@ function CountedTo({ date, fixed, refreshing }: { date: string; fixed: boolean; 
         )
       )}
       <span>
-        Counted to {date} (UTC){fixed && '. Current records, not a snapshot of that day.'}
+        Days counted to {date} (UTC){fixed && '. Current records, not a snapshot of that day.'}
       </span>
     </p>
   )

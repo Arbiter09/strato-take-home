@@ -47,7 +47,7 @@ export function UsersTable({ data: { users, asOf, policy }, filters, onFilter }:
     >
       {shown.length === 0 && (
         <tr>
-          <td colSpan={COLUMNS.length} className="px-4 py-16 text-center text-soft">
+          <td colSpan={COLUMNS.length} className="px-4 py-16 text-soft sm:text-center">
             {users.length === 0 ? 'There are no users.' : 'No users match these filters.'}
           </td>
         </tr>
@@ -128,8 +128,8 @@ function Panel({ toolbar, sort = null, onSort, children }: PanelProps) {
       <div className="px-4 py-3">{toolbar}</div>
       {/* "relative" keeps the hidden text for screen readers inside this box.
           Without it, that text makes the whole page scroll sideways on a phone.
-          The scroll padding stops the pinned names from covering a heading that
-          has just been reached with the Tab key. */}
+          The scroll padding keeps headings reached with the Tab key clear of the
+          pinned names. */}
       <div className="relative scroll-pl-36 overflow-x-auto border-y border-line">
         <table className="w-full text-sm">
           <caption className="sr-only">Password age, last access and MFA for each user</caption>
@@ -167,7 +167,7 @@ function Panel({ toolbar, sort = null, onSort, children }: PanelProps) {
 function LegendItem({ colour, children }: { colour: string; children: ReactNode }) {
   return (
     <span className="flex items-center gap-2">
-      <span className={`h-1 w-5 rounded-full ${colour}`} aria-hidden="true" />
+      <span className={`h-1 w-5 rounded-full forced-color-adjust-none ${colour}`} aria-hidden="true" />
       {children}
     </span>
   )
@@ -177,10 +177,15 @@ function SortButton({ column, sort, onClick }: { column: Column; sort: Sort | nu
   const direction = sort?.key === column.key ? sort.direction : null
   const Icon = direction === 'ascending' ? ArrowUp : direction === 'descending' ? ArrowDown : ChevronsUpDown
   return (
+    // The after: classes stretch the button over the whole heading cell, which
+    // makes it easier to tap.
     <button
       type="button"
       onClick={onClick}
-      className={`inline-flex cursor-pointer items-end gap-1 text-left hover:text-ink ${direction ? 'text-ink' : ''}`}
+      onFocus={(event) => event.currentTarget.scrollIntoView?.({ block: 'nearest', inline: 'nearest' })}
+      className={`relative inline-flex cursor-pointer items-end gap-1 text-left after:absolute after:-inset-x-4 after:-inset-y-2.5 hover:text-ink ${
+        direction ? 'text-ink' : ''
+      }`}
     >
       {column.label}
       <Icon className={`mb-px size-3.5 shrink-0 ${direction ? 'text-accent' : 'opacity-60'}`} aria-hidden="true" />
@@ -188,13 +193,13 @@ function SortButton({ column, sort, onClick }: { column: Column; sort: Sort | nu
   )
 }
 
-/** A date, with a note under it when it cannot be right or has no day count. */
+/** A date, with notes under it when it cannot be right or has no day count. */
 function DateCell({ date, asOf, beforeCreated }: { date: string; asOf: string; beforeCreated?: boolean }) {
-  const note = beforeCreated ? 'Before create date' : date > asOf ? `After ${formatDate(asOf)}` : null
   return (
     <td className="px-4 py-3 whitespace-nowrap">
       <time dateTime={date}>{formatDate(date)}</time>
-      {note && <p className="mt-0.5 text-xs text-soft">{note}</p>}
+      {beforeCreated && <p className="mt-0.5 text-xs text-soft">Before create date</p>}
+      {date > asOf && <p className="mt-0.5 text-xs text-soft">After {formatDate(asOf)}</p>}
     </td>
   )
 }

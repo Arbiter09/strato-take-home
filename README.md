@@ -1,8 +1,8 @@
-# User access review
+# Identity hygiene
 
-A React table backed by a Go API. It shows how long ago each user changed their
-password and last signed in, counted live, and marks the accounts that need
-attention.
+A React table backed by a Go API. It shows how long it has been since each user's
+last password change and last access, counted live, and marks the accounts that
+need attention.
 
 **Live app:** https://strato-take-home.vercel.app
 **API:** https://strato-take-home.vercel.app/api/users

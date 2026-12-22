@@ -82,9 +82,9 @@ function FilterCard({ icon: Icon, tone, label, count, total, pressed, onClick }:
       </span>{' '}
       <span className="flex items-center gap-1 text-xs font-medium text-soft [grid-area:action] group-hover:text-accent group-aria-pressed:text-accent sm:mt-5">
         {pressed && <Check className="size-3.5" aria-hidden="true" />}
-        {pressed ? 'Showing only these' : 'Show only these'}
+        {pressed ? 'Filter on' : 'Filter by this'}
       </span>
-      <span className="mt-3 block h-1.5 overflow-hidden rounded-full bg-line [grid-area:bar]" aria-hidden="true">
+      <span className="mt-3 block h-1.5 overflow-hidden rounded-full bg-line [grid-area:bar] forced-color-adjust-none" aria-hidden="true">
         <span
           className={`block h-full rounded-full ${TONES[tone].bar}`}
           style={{ width: `${(count / Math.max(total, 1)) * 100}%` }}

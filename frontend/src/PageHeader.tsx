@@ -13,7 +13,7 @@ export function PageHeader({ asOf, children }: { asOf: string | null; children: 
         <div className="flex h-14 items-center justify-between gap-4 border-b border-white/10 text-sm">
           <h1 className="flex items-center gap-2.5 font-semibold tracking-tight">
             <img src="/favicon.svg" alt="" className="size-7 rounded-lg ring-1 ring-white/15" />
-            User access review
+            Identity hygiene
           </h1>
           <div className="flex items-center gap-4 text-hero-soft">
             <span className="hidden items-center gap-1.5 sm:flex">
@@ -57,13 +57,13 @@ function DateSwitch({ asOf }: { asOf: string | null }) {
             key={option.href}
             href={option.href}
             aria-current={option.current ? 'page' : undefined}
-            className="rounded-lg px-3 py-2 font-medium text-hero-soft transition-colors hover:text-white focus-visible:outline-white aria-[current]:bg-white aria-[current]:text-hero aria-[current]:shadow-sm"
+            className="rounded-lg px-3 py-2 font-medium text-hero-soft transition-colors hover:text-white focus-visible:outline-white aria-[current]:bg-white aria-[current]:text-hero aria-[current]:shadow-sm forced-colors:aria-[current]:border"
           >
             {option.label}
           </a>
         ))}
       </div>
-      <p className="mt-2 text-xs text-hero-soft">{formatDate(SAMPLE_TABLE_DATE)} is the assignment’s date.</p>
+      <p className="mt-2 text-xs text-hero-soft">The assignment’s table uses {formatDate(SAMPLE_TABLE_DATE)}.</p>
     </nav>
   )
 }

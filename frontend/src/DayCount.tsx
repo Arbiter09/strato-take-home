@@ -26,7 +26,7 @@ export function DayCount({ days, limit, pastLimit, longest }: Props) {
             <span className="sr-only">No count</span>
           </>
         ) : pastLimit ? (
-          <span className="rounded-md bg-past-tint px-1.5 py-0.5 font-semibold text-past">
+          <span className="rounded-md bg-past-tint px-1.5 py-0.5 font-semibold whitespace-nowrap text-past forced-colors:border">
             {days}
             <span className="sr-only">, {pastLimit}</span>
           </span>
@@ -35,7 +35,7 @@ export function DayCount({ days, limit, pastLimit, longest }: Props) {
         )}
       </span>
       {days !== null && (
-        <span className="flex h-1.5 w-16 gap-0.5 xl:w-20" aria-hidden="true">
+        <span className="flex h-1.5 w-16 gap-0.5 forced-color-adjust-none xl:w-20" aria-hidden="true">
           <span className="min-w-1 rounded-full bg-within" style={width(Math.min(days, limit))} />
           {days > limit && <span className="min-w-1 rounded-full bg-past-fill" style={width(days - limit)} />}
         </span>

@@ -41,6 +41,9 @@ export async function fetchUsers(asOf: string | null, signal: AbortSignal): Prom
   const query = asOf === null ? '' : `?${new URLSearchParams({ asOf })}`
   const response = await fetch(`/api/users${query}`, {
     signal: AbortSignal.any([signal, AbortSignal.timeout(TIMEOUT_MS)]),
+  }).catch(() => {
+    // Browsers word this differently, and none of them for a reader.
+    throw new Error('The API could not be reached.')
   })
   const body = await response.json().catch(() => null)
 
