@@ -20,6 +20,11 @@ describe('summarize', () => {
       ['All 8 users have an overdue password and no recent access.', '4 of them have no MFA.'],
     ],
     [
+      'everyone flagged, but nobody for both',
+      sample.map((user, i) => ({ ...user, passwordStale: i % 2 === 0, accessStale: i % 2 === 1 })),
+      ['8 of 8 users have an overdue password or no recent access.', '4 of them have no MFA.'],
+    ],
+    [
       'nobody flagged',
       sample.map((user) => ({ ...user, ...within })),
       ['No user has an overdue password or lacks recent access.'],
@@ -98,11 +103,22 @@ describe('sortUsers', () => {
   })
 })
 
-test('clicking a heading sorts, reverses, then restores the original order', () => {
-  const first = nextSort(null, 'daysSinceLastAccess')
-  const second = nextSort(first, 'daysSinceLastAccess')
-  expect(first).toEqual({ key: 'daysSinceLastAccess', direction: 'descending' })
-  expect(second).toEqual({ key: 'daysSinceLastAccess', direction: 'ascending' })
-  expect(nextSort(second, 'daysSinceLastAccess')).toBeNull()
-  expect(nextSort(first, 'name')).toEqual({ key: 'name', direction: 'ascending' })
+describe('clicking a heading', () => {
+  test.each(['daysSincePasswordChange', 'daysSinceLastAccess'] as const)(
+    'on %s sorts longest first, reverses, then restores the original order',
+    (key) => {
+      const first = nextSort(null, key)
+      const second = nextSort(first, key)
+      expect(first).toEqual({ key, direction: 'descending' })
+      expect(second).toEqual({ key, direction: 'ascending' })
+      expect(nextSort(second, key)).toBeNull()
+    },
+  )
+
+  test('on another column starts over with that one', () => {
+    expect(nextSort({ key: 'daysSinceLastAccess', direction: 'descending' }, 'name')).toEqual({
+      key: 'name',
+      direction: 'ascending',
+    })
+  })
 })

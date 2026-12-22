@@ -41,11 +41,10 @@ export async function fetchUsers(asOf: string | null, signal: AbortSignal): Prom
   const query = asOf === null ? '' : `?${new URLSearchParams({ asOf })}`
   const response = await fetch(`/api/users${query}`, {
     signal: AbortSignal.any([signal, AbortSignal.timeout(TIMEOUT_MS)]),
-  }).catch(() => {
-    // Browsers word this differently, and none of them for a reader.
-    throw new Error('The API could not be reached.')
-  })
-  const body = await response.json().catch(() => null)
+  }).catch(unreachable)
+  // A body that is not JSON is dealt with below. Any other failure here means
+  // the connection was lost halfway.
+  const body = await response.json().catch((error) => (error instanceof SyntaxError ? null : unreachable()))
 
   if (!response.ok) {
     throw new ApiError(response.status, body?.error ?? describeStatus(response.status))
@@ -55,6 +54,11 @@ export async function fetchUsers(asOf: string | null, signal: AbortSignal): Prom
     throw new Error('The API did not send a list of users.')
   }
   return body
+}
+
+function unreachable(): never {
+  // Browsers word this differently, and none of them for a reader.
+  throw new Error('The API could not be reached.')
 }
 
 function describeStatus(status: number): string {

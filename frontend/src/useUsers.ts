@@ -15,8 +15,10 @@ export function useUsers(asOf: string | null) {
   return useQuery({
     queryKey: ['users', asOf],
     queryFn: ({ signal }) => fetchUsers(asOf, signal),
-    // Counts to a fixed date never change. After a failed first load the page
-    // waits for "Try again", since each new attempt would clear the message.
+    // Counts to a fixed date never change, so they are asked for only once.
+    refetchOnWindowFocus: asOf === null,
+    // After a failed first load the page waits for "Try again", since each new
+    // attempt would clear the message.
     refetchInterval: (query) => (asOf === null && query.state.data ? REFRESH_MS : false),
   })
 }

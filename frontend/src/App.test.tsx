@@ -6,6 +6,7 @@ import { afterEach, describe, expect, test, vi } from 'vitest'
 import sampleFile from '../../backend/internal/api/testdata/users-2025-05-18.json'
 import type { UsersResponse } from './api'
 import { App } from './App'
+import { QUERY_DEFAULTS } from './queryDefaults'
 
 const sample = sampleFile as UsersResponse
 
@@ -19,14 +20,16 @@ const ok = (body: UsersResponse) => () => Response.json(body)
 const failure = (status: number, error?: string) => () => Response.json({ error }, { status })
 
 /** Renders the page at an address. Requests get the replies in turn; the last one repeats. */
-function renderApp({ address = '/', replies = [ok(sample)] } = {}) {
+function renderApp({ address = '/', replies = [ok(sample)], retry = false } = {}) {
   window.history.replaceState(null, '', address)
   const queue = [...replies]
-  const fetchMock = vi.fn<(url: string) => Promise<Response>>(async () =>
+  const fetchMock = vi.fn<(url: string, init: RequestInit) => Promise<Response>>(async () =>
     (queue.length > 1 ? queue.shift()! : queue[0]!)(),
   )
   vi.stubGlobal('fetch', fetchMock)
-  const client = new QueryClient({ defaultOptions: { queries: { retry: false, networkMode: 'always' } } })
+  // Retrying takes a second, so tests leave it off unless it is the point.
+  const queries = retry ? QUERY_DEFAULTS : { ...QUERY_DEFAULTS, retry: false }
+  const client = new QueryClient({ defaultOptions: { queries } })
   render(
     <QueryClientProvider client={client}>
       <App />
@@ -82,7 +85,7 @@ describe('the table', () => {
     ])
   })
 
-  test('marks only the counts that are past their limit, in words as well as colour', async () => {
+  test('marks only the counts that are past their limit, and says so in words', async () => {
     renderApp()
     const counts = (await tableRows()).map(([name, , , change, , access]) => [name, change, access])
 
@@ -96,6 +99,14 @@ describe('the table', () => {
       ['Human2', '1000, over 365 days', '15'],
       ['Human3', '350', '–No count'],
     ])
+  })
+
+  test('shows who has MFA, and sums up the list above it', async () => {
+    renderApp()
+    expect((await tableRows()).map((row) => row[6])).toEqual(['Yes', 'No', 'No', 'Yes', 'No', 'Yes', 'No', 'Yes'])
+    expect(screen.getByRole('banner').textContent).toContain(
+      '7 of 8 users have an overdue password or no recent access. 4 of them have no MFA.',
+    )
   })
 
   test('explains dates that cannot be right or have no count', async () => {
@@ -272,12 +283,51 @@ describe('staying live', () => {
     expect(countedTo()).toBe('May 19 2025')
   })
 
+  /** What the browser does when someone comes back to the tab. */
+  const returnToTab = () => act(async () => void window.dispatchEvent(new Event('visibilitychange')))
+
+  test('coming back to the tab refreshes at once', async () => {
+    const fetchMock = renderApp({ replies: [ok(sample), ok(nextDay)] })
+    await tableRows()
+    await returnToTab()
+    await vi.waitFor(() => expect(countedTo()).toBe('May 19 2025'))
+    expect(fetchMock).toHaveBeenCalledTimes(2)
+  })
+
   test('counts to a fixed date are not asked for again', async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true })
     const fetchMock = renderApp({ address: '/?asOf=2025-05-18' })
     await tableRows()
     await act(() => vi.advanceTimersByTimeAsync(180_000))
+    await returnToTab()
     expect(fetchMock).toHaveBeenCalledTimes(1)
+  })
+})
+
+describe('requests', () => {
+  test('are tried once more when the API fails, but not when the request was wrong', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    const failing = renderApp({ replies: [failure(500)], retry: true })
+    await act(() => vi.advanceTimersByTimeAsync(5_000))
+    expect(failing).toHaveBeenCalledTimes(2)
+    cleanup()
+
+    const wrong = renderApp({ address: '/?asOf=nope', replies: [failure(400, 'bad date')], retry: true })
+    await act(() => vi.advanceTimersByTimeAsync(5_000))
+    expect(wrong).toHaveBeenCalledTimes(1)
+  })
+
+  test('give up after ten seconds', async () => {
+    const timeout = vi.spyOn(AbortSignal, 'timeout')
+    const fetchMock = renderApp()
+    await tableRows()
+    expect(timeout).toHaveBeenCalledWith(10_000)
+    expect(fetchMock.mock.calls[0]![1].signal).toBeInstanceOf(AbortSignal)
+  })
+
+  test('are not trusted when they answer with something other than a list', async () => {
+    renderApp({ replies: [() => new Response('<!doctype html>')] })
+    expect((await screen.findByRole('alert')).textContent).toContain('The API did not send a list of users.')
   })
 })
 

@@ -98,7 +98,7 @@ export function UsersTable({ data: { users, asOf, policy }, filters, onFilter }:
   )
 }
 
-/** The real headings over grey rows, so nothing jumps when the data arrives. */
+/** The real headings over grey rows, shown while the users load. */
 export function UsersTablePlaceholder() {
   return (
     <Panel toolbar={<div className="h-9" />}>
