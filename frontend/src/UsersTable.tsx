@@ -126,9 +126,11 @@ function Panel({ toolbar, sort = null, onSort, children }: PanelProps) {
   return (
     <div className="overflow-hidden rounded-2xl bg-surface shadow-card ring-1 ring-line">
       <div className="px-4 py-3">{toolbar}</div>
-      {/* The scroll padding stops the pinned names from covering a heading that
+      {/* "relative" keeps the hidden text for screen readers inside this box.
+          Without it, that text makes the whole page scroll sideways on a phone.
+          The scroll padding stops the pinned names from covering a heading that
           has just been reached with the Tab key. */}
-      <div className="scroll-pl-36 overflow-x-auto border-y border-line">
+      <div className="relative scroll-pl-36 overflow-x-auto border-y border-line">
         <table className="w-full text-sm">
           <caption className="sr-only">Password age, last access and MFA for each user</caption>
           <thead className="border-b border-line bg-raised text-xs text-soft">

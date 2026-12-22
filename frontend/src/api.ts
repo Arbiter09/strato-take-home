@@ -57,7 +57,7 @@ export async function fetchUsers(asOf: string | null, signal: AbortSignal): Prom
 function describeStatus(status: number): string {
   // Vite's proxy answers 502 when only the frontend has been started.
   if (import.meta.env.DEV && status === 502) {
-    return 'The Go API is not answering. Is it running on port 8080?'
+    return 'The Go API is not answering. Is it running?'
   }
   return `The API answered with status ${status}.`
 }
