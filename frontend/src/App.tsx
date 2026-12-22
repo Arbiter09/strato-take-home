@@ -26,7 +26,7 @@ export function App() {
                 </span>
               ))}
             </p>
-            <CountedTo date={formatDate(data.asOf)} live={asOf === null} />
+            <CountedTo date={formatDate(data.asOf)} fixed={asOf !== null} refreshing={!error} />
           </>
         ) : (
           !error && <output className="text-2xl font-semibold tracking-tight sm:text-3xl">Loading users…</output>
@@ -65,22 +65,29 @@ export function App() {
 }
 
 /** Says which day the counts belong to, and whether they move with today. */
-function CountedTo({ date, live }: { date: string; live: boolean }) {
+function CountedTo({ date, fixed, refreshing }: { date: string; fixed: boolean; refreshing: boolean }) {
+  const badge =
+    'inline-flex items-center gap-2 rounded-full bg-white/10 px-2.5 py-0.5 text-xs font-medium text-white'
   return (
     <p className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1.5 text-hero-soft">
-      <span className="inline-flex items-center gap-2 rounded-full bg-white/10 px-2.5 py-0.5 text-xs font-medium text-white">
-        {live ? (
-          <span className="relative flex size-2" aria-hidden="true">
-            <span className="absolute size-full rounded-full bg-emerald-400 opacity-75 motion-safe:animate-ping" />
-            <span className="size-full rounded-full bg-emerald-400" />
-          </span>
-        ) : (
+      {fixed ? (
+        <span className={badge}>
           <CalendarClock className="size-3.5" aria-hidden="true" />
-        )}
-        {live ? 'Live' : 'Fixed date'}
-      </span>
+          Fixed date
+        </span>
+      ) : (
+        refreshing && (
+          <span className={badge}>
+            <span className="relative flex size-2" aria-hidden="true">
+              <span className="absolute size-full rounded-full bg-emerald-400 opacity-75 motion-safe:animate-ping" />
+              <span className="size-full rounded-full bg-emerald-400" />
+            </span>
+            Live
+          </span>
+        )
+      )}
       <span>
-        Counted to {date} (UTC){!live && '. Current records, not a snapshot of that day.'}
+        Counted to {date} (UTC){fixed && '. Current records, not a snapshot of that day.'}
       </span>
     </p>
   )

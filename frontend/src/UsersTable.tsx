@@ -1,9 +1,10 @@
 import { ArrowDown, ArrowUp, ChevronsUpDown, ShieldCheck, ShieldOff } from 'lucide-react'
-import { type ReactNode, useRef, useState } from 'react'
+import { type ReactNode, useState } from 'react'
 import type { UsersResponse } from './api'
 import { DayCount } from './DayCount'
 import { formatDate } from './format'
-import { type Filters, filterUsers, NO_FILTERS, nextSort, type Sort, type SortKey, sortUsers } from './users'
+import { Toolbar } from './Toolbar'
+import { type Filters, filterUsers, nextSort, type Sort, type SortKey, sortUsers } from './users'
 
 type Column = { key: SortKey; label: string }
 
@@ -47,7 +48,7 @@ export function UsersTable({ data: { users, asOf, policy }, filters, onFilter }:
       {shown.length === 0 && (
         <tr>
           <td colSpan={COLUMNS.length} className="px-4 py-16 text-center text-soft">
-            No users match these filters.
+            {users.length === 0 ? 'There are no users.' : 'No users match these filters.'}
           </td>
         </tr>
       )}
@@ -83,7 +84,7 @@ export function UsersTable({ data: { users, asOf, policy }, filters, onFilter }:
           <td className="px-4 py-3">
             <DayCount
               days={user.daysSinceLastAccess}
-              limit={policy.accessStaleFromDays}
+              limit={policy.accessStaleFromDays - 1}
               pastLimit={user.accessStale && `${policy.accessStaleFromDays} days or more`}
               longest={longestAccess}
             />
@@ -167,72 +168,6 @@ function LegendItem({ colour, children }: { colour: string; children: ReactNode 
       <span className={`h-1 w-5 rounded-full ${colour}`} aria-hidden="true" />
       {children}
     </span>
-  )
-}
-
-type ToolbarProps = {
-  /** Everyone, so the totals do not move as filters change. */
-  users: UsersResponse['users']
-  shown: number
-  filters: Filters
-  onFilter: (filters: Filters) => void
-}
-
-function Toolbar({ users, shown, filters, onFilter }: ToolbarProps) {
-  const resultRef = useRef<HTMLOutputElement>(null)
-  // Not the same as "some users are hidden": a filter can match everyone.
-  const inUse = filters.mfa !== 'all' || filters.passwordStale || filters.accessStale
-  const withMfa = users.filter((user) => user.mfaEnabled).length
-  const options = [
-    { value: 'all', label: `All (${users.length})` },
-    { value: 'yes', label: `Yes (${withMfa})` },
-    { value: 'no', label: `No (${users.length - withMfa})` },
-  ] as const
-
-  function clear() {
-    onFilter(NO_FILTERS)
-    // The button is about to disappear. Without this, keyboard users would be
-    // sent back to the top of the page.
-    resultRef.current?.focus()
-  }
-
-  return (
-    <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3 text-sm">
-      <fieldset className="flex items-center gap-3">
-        <legend className="float-left mr-3 py-1.5 font-medium">MFA</legend>
-        <div className="flex rounded-lg bg-raised p-1 ring-1 ring-line ring-inset">
-          {options.map((option) => (
-            <label
-              key={option.value}
-              className="cursor-pointer rounded-md px-3 py-1 text-soft transition-colors hover:text-ink has-checked:bg-surface has-checked:font-medium has-checked:text-ink has-checked:shadow-sm has-checked:ring-1 has-checked:ring-line has-focus-visible:outline-2 has-focus-visible:outline-accent"
-            >
-              <input
-                type="radio"
-                name="mfa"
-                className="sr-only"
-                checked={filters.mfa === option.value}
-                onChange={() => onFilter({ ...filters, mfa: option.value })}
-              />
-              {option.label}
-            </label>
-          ))}
-        </div>
-      </fieldset>
-      <div className="flex items-center gap-4">
-        {inUse && (
-          <button
-            type="button"
-            onClick={clear}
-            className="cursor-pointer font-medium text-accent underline-offset-2 hover:underline"
-          >
-            Clear filters
-          </button>
-        )}
-        <output ref={resultRef} tabIndex={-1} className="text-soft">
-          Showing {shown} of {users.length} users
-        </output>
-      </div>
-    </div>
   )
 }
 

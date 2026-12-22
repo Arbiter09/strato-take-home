@@ -166,6 +166,12 @@ describe('filters', () => {
     expect(screen.getByRole('table').textContent).toContain('No users match these filters.')
   })
 
+  test('are not blamed when the API has no users to send', async () => {
+    renderApp({ replies: [ok({ ...sample, users: [] })] })
+    await tableRows()
+    expect(screen.getByRole('table').textContent).toContain('There are no users.')
+  })
+
   test('can be cleared even when they happen to match everyone', async () => {
     const user = userEvent.setup()
     renderApp({ replies: [ok({ ...sample, users: sample.users.filter((u) => u.passwordStale) })] })
@@ -251,9 +257,11 @@ describe('staying live', () => {
     await act(() => vi.advanceTimersByTimeAsync(60_000))
     expect(screen.getByRole('alert').textContent).toBe('Could not refresh. These counts are for May 18 2025 (UTC).')
     expect(await tableRows()).toHaveLength(8)
+    expect(screen.queryByText('Live')).toBeNull()
 
     await act(() => vi.advanceTimersByTimeAsync(60_000))
     expect(screen.queryByRole('alert')).toBeNull()
+    expect(screen.queryByText('Live')).not.toBeNull()
     expect(countedTo()).toBe('May 19 2025')
   })
 

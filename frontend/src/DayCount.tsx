@@ -1,6 +1,6 @@
 type Props = {
   days: number | null
-  /** The bar changes colour here. */
+  /** The last day still within the limit. The bar changes colour after it. */
   limit: number
   /** Says how the limit was passed, or false when it was not. */
   pastLimit: string | false

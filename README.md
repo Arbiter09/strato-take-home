@@ -25,8 +25,8 @@ attention.
   heading sorts.
 - **Counts for another day.** Add `?asOf=2025-05-18` to the page or the API to
   count the same records to that day.
-- **Any screen.** Follows the system's light or dark theme, works on a phone,
-  and works with a keyboard and a screen reader.
+- **Any screen.** Follows the system's light or dark theme, fits a phone, and
+  can be used with a keyboard alone.
 
 ## Run it locally
 
@@ -174,7 +174,8 @@ frontend/src/
   App.tsx           the page and its loading and error states
   PageHeader.tsx    the top band and the date switch
   FilterCards.tsx   the three cards, which are also filters
-  UsersTable.tsx    the table, sorting and the MFA filter
+  UsersTable.tsx    the table and sorting
+  Toolbar.tsx       the MFA filter above the table
   DayCount.tsx      a day count and its bar
   users.ts          filtering, sorting and the summary
   useUsers.ts       loading and refreshing
