@@ -108,6 +108,48 @@ describe('the table', () => {
   })
 })
 
+describe('filters', () => {
+  const names = async () => (await tableRows()).map((row) => row[0])
+
+  test('narrow the table, say how many are left, and can be cleared', async () => {
+    const user = userEvent.setup()
+    renderApp()
+    await tableRows()
+
+    await user.click(screen.getByRole('radio', { name: 'Yes (4)' }))
+    await user.click(screen.getByRole('checkbox', { name: 'No access in 90+ days (6)' }))
+    expect(await names()).toEqual(['Foo Bar1', 'Foo3 Bar3', 'Human1'])
+    const result = screen.getByRole('status')
+    expect(result.textContent).toBe('Showing 3 of 8 users')
+
+    await user.click(screen.getByRole('button', { name: 'Clear filters' }))
+    expect(await names()).toHaveLength(8)
+    // The button is gone, so focus has to land somewhere sensible.
+    expect(document.activeElement).toBe(result)
+  })
+
+  test('say so when nobody matches', async () => {
+    const user = userEvent.setup()
+    renderApp({ replies: [ok({ ...sample, users: sample.users.filter((u) => u.name === 'Foo Bar1') })] })
+    await tableRows()
+    await user.click(screen.getByRole('radio', { name: 'No (0)' }))
+    expect(screen.getByRole('table').textContent).toContain('No users match these filters.')
+  })
+
+  test('can be cleared even when they happen to match everyone', async () => {
+    const user = userEvent.setup()
+    renderApp({ replies: [ok({ ...sample, users: sample.users.filter((u) => u.passwordStale) })] })
+    await tableRows()
+    expect(screen.queryByRole('button', { name: 'Clear filters' })).toBeNull()
+
+    const checkbox = screen.getByRole<HTMLInputElement>('checkbox', { name: 'Password over 365 days (6)' })
+    await user.click(checkbox)
+    expect(screen.getByRole('status').textContent).toBe('Showing 6 of 6 users')
+    await user.click(screen.getByRole('button', { name: 'Clear filters' }))
+    expect(checkbox.checked).toBe(false)
+  })
+})
+
 describe('the date counted to', () => {
   test('is today, as the API sees it, unless the address names one', async () => {
     const fetchMock = renderApp()

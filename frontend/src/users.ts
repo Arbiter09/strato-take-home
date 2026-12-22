@@ -14,3 +14,21 @@ export function summarize(users: User[]): string {
   if (withoutMfa === 0) return `${opening} All of them have MFA.`
   return `${opening} ${withoutMfa} of them ${withoutMfa === 1 ? 'has' : 'have'} no MFA.`
 }
+
+export type Filters = {
+  mfa: 'all' | 'yes' | 'no'
+  passwordStale: boolean
+  accessStale: boolean
+}
+
+export const NO_FILTERS: Filters = { mfa: 'all', passwordStale: false, accessStale: false }
+
+/** Keeps the users that match every filter in use. */
+export function filterUsers(users: User[], filters: Filters): User[] {
+  return users.filter(
+    (user) =>
+      (filters.mfa === 'all' || user.mfaEnabled === (filters.mfa === 'yes')) &&
+      (!filters.passwordStale || user.passwordStale) &&
+      (!filters.accessStale || user.accessStale),
+  )
+}

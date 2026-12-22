@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'vitest'
 import sampleFile from '../../backend/internal/api/testdata/users-2025-05-18.json'
 import type { User, UsersResponse } from './api'
-import { summarize } from './users'
+import { filterUsers, NO_FILTERS, summarize } from './users'
 
 const sample = (sampleFile as UsersResponse).users
 const past: Partial<User> = { passwordStale: true, accessStale: true }
@@ -28,5 +28,26 @@ describe('summarize', () => {
     ],
   ])('%s', (_name, users, sentence) => {
     expect(summarize(users)).toBe(sentence)
+  })
+})
+
+describe('filterUsers', () => {
+  const names = (filters: Partial<typeof NO_FILTERS>) =>
+    filterUsers(sample, { ...NO_FILTERS, ...filters }).map((user) => user.name)
+
+  test('keeps everyone when no filter is in use', () => {
+    expect(names({})).toHaveLength(8)
+  })
+
+  test('filters by each condition', () => {
+    expect(names({ mfa: 'yes' })).toEqual(['Foo Bar1', 'Foo3 Bar3', 'Human1', 'Human3'])
+    expect(names({ mfa: 'no' })).toEqual(['Foo1 Bar1', 'Foo2 Bar2', 'Foo Bar4', 'Human2'])
+    expect(names({ passwordStale: true })).not.toContain('Human1')
+    expect(names({ accessStale: true })).not.toContain('Human2')
+  })
+
+  test('combines conditions, so each one narrows the list', () => {
+    expect(names({ mfa: 'yes', accessStale: true })).toEqual(['Foo Bar1', 'Foo3 Bar3', 'Human1'])
+    expect(names({ mfa: 'yes', accessStale: true, passwordStale: true })).toEqual(['Foo Bar1', 'Foo3 Bar3'])
   })
 })

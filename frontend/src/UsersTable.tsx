@@ -15,6 +15,13 @@ const COLUMNS = [
 export function UsersTable({ users, asOf, policy }: UsersResponse) {
   return (
     <TableFrame>
+      {users.length === 0 && (
+        <tr>
+          <td colSpan={COLUMNS.length} className="px-4 py-10 text-center text-stone-600">
+            No users match these filters.
+          </td>
+        </tr>
+      )}
       {users.map((user) => (
         <tr key={user.id} className="hover:bg-stone-50">
           <th

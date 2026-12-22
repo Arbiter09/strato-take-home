@@ -1,6 +1,8 @@
+import { useState } from 'react'
 import { ApiError } from './api'
+import { FilterBar } from './FilterBar'
 import { formatDate } from './format'
-import { summarize } from './users'
+import { filterUsers, NO_FILTERS, summarize } from './users'
 import { UsersTable, UsersTablePlaceholder } from './UsersTable'
 import { useUsers } from './useUsers'
 
@@ -8,6 +10,8 @@ export function App() {
   // ?asOf=2025-05-18 in the page's own address counts to that day instead.
   const asOf = new URLSearchParams(window.location.search).get('asOf')
   const { data, error, refetch } = useUsers(asOf)
+  const [filters, setFilters] = useState(NO_FILTERS)
+  const shown = data ? filterUsers(data.users, filters) : []
 
   return (
     <main className="mx-auto max-w-6xl px-4 py-10 text-stone-900 sm:px-6">
@@ -23,7 +27,14 @@ export function App() {
               Could not refresh. These counts are for {formatDate(data.asOf)} (UTC).
             </p>
           )}
-          <UsersTable {...data} />
+          <FilterBar
+            users={data.users}
+            policy={data.policy}
+            filters={filters}
+            onChange={setFilters}
+            shown={shown.length}
+          />
+          <UsersTable users={shown} asOf={data.asOf} policy={data.policy} />
         </>
       ) : error ? (
         <LoadError error={error} onRetry={() => void refetch()} />
