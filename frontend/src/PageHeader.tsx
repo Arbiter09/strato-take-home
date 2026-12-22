@@ -29,7 +29,7 @@ export function PageHeader({ asOf, children }: { asOf: string | null; children: 
             </a>
           </div>
         </div>
-        <div className="flex flex-col gap-6 pt-7 sm:pt-8 lg:flex-row lg:items-start lg:justify-between">
+        <div className="flex flex-col gap-6 pt-7 sm:pt-8 md:flex-row md:items-start md:justify-between">
           <div>{children}</div>
           <DateSwitch asOf={asOf} />
         </div>
@@ -49,7 +49,7 @@ function DateSwitch({ asOf }: { asOf: string | null }) {
     },
   ]
   return (
-    <nav aria-label="Day to count to" className="shrink-0 text-sm lg:w-64">
+    <nav aria-label="Day to count to" className="shrink-0 text-sm md:w-64">
       <p className="mb-2 font-medium">Count days to</p>
       <div className="grid grid-cols-2 rounded-xl bg-white/10 p-1 text-center ring-1 ring-white/10 ring-inset">
         {options.map((option) => (
