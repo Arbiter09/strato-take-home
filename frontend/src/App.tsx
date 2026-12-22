@@ -1,5 +1,6 @@
 import { ApiError } from './api'
 import { formatDate } from './format'
+import { summarize } from './users'
 import { UsersTable, UsersTablePlaceholder } from './UsersTable'
 import { useUsers } from './useUsers'
 
@@ -15,13 +16,14 @@ export function App() {
           rows already on screen are still worth showing. */}
       {data ? (
         <>
-          <p className="mt-2 mb-6 text-stone-600">Counted to {formatDate(data.asOf)} (UTC)</p>
+          <p className="mt-2 text-lg">{summarize(data.users)}</p>
+          <p className="mt-1 mb-6 text-sm text-stone-600">Counted to {formatDate(data.asOf)} (UTC)</p>
           {error && (
             <p role="alert" className="mb-4 rounded-lg border border-stone-300 bg-white px-4 py-3 text-sm">
               Could not refresh. These counts are for {formatDate(data.asOf)} (UTC).
             </p>
           )}
-          <UsersTable users={data.users} />
+          <UsersTable {...data} />
         </>
       ) : error ? (
         <LoadError error={error} onRetry={() => void refetch()} />

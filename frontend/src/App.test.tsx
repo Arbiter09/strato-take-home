@@ -68,7 +68,43 @@ describe('the table', () => {
       'Human2',
       'Human3',
     ])
-    expect(rows[0]).toEqual(['Foo Bar1', 'Oct 1 2020', 'Oct 1 2021', '1325', 'Jan 4 2025', '134', 'Yes'])
+    expect(rows[0]).toEqual([
+      'Foo Bar1',
+      'Oct 1 2020',
+      'Oct 1 2021',
+      '1325, over 365 days',
+      'Jan 4 2025',
+      '134, 90 days or more',
+      'Yes',
+    ])
+  })
+
+  test('marks only the counts that are past their limit, in words as well as colour', async () => {
+    renderApp()
+    const counts = (await tableRows()).map(([name, , , change, , access]) => [name, change, access])
+
+    expect(counts).toEqual([
+      ['Foo Bar1', '1325, over 365 days', '134, 90 days or more'],
+      ['Foo1 Bar1', '2064, over 365 days', '99, 90 days or more'],
+      ['Foo2 Bar2', '1200, over 365 days', '95, 90 days or more'],
+      ['Foo3 Bar3', '801, over 365 days', '1231, 90 days or more'],
+      ['Foo Bar4', '1862, over 365 days', '957, 90 days or more'],
+      ['Human1', '350', '135, 90 days or more'],
+      ['Human2', '1000, over 365 days', '15'],
+      ['Human3', '350', '–No count'],
+    ])
+  })
+
+  test('explains dates that cannot be right or have no count', async () => {
+    renderApp()
+    const dates = (await tableRows()).map(([name, , changed, , accessed]) => [name, changed, accessed])
+
+    expect(dates).toContainEqual(['Foo3 Bar3', 'Mar 9 2023', 'Jan 3 2022Before create date'])
+    expect(dates).toContainEqual([
+      'Human3',
+      'Jun 2 2024Before create date',
+      'May 23 2025After May 18 2025',
+    ])
   })
 })
 
@@ -104,11 +140,11 @@ describe('staying live', () => {
   test('an open page moves on by itself when the day changes', async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true })
     renderApp({ replies: [ok(sample), ok(nextDay)] })
-    expect((await tableRows())[0]![3]).toBe('1325')
+    expect((await tableRows())[0]![3]).toContain('1325')
 
     await act(() => vi.advanceTimersByTimeAsync(60_000))
 
-    expect((await tableRows())[0]![3]).toBe('1326')
+    expect((await tableRows())[0]![3]).toContain('1326')
     screen.getByText('Counted to May 19 2025 (UTC)')
   })
 
