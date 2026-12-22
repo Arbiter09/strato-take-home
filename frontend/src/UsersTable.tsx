@@ -1,43 +1,62 @@
-import { type ReactNode, useState } from 'react'
+import { ArrowDown, ArrowUp, ChevronsUpDown, ShieldCheck, ShieldOff } from 'lucide-react'
+import { type ReactNode, useRef, useState } from 'react'
 import type { UsersResponse } from './api'
+import { DayCount } from './DayCount'
 import { formatDate } from './format'
-import { nextSort, type Sort, type SortKey, sortUsers } from './users'
+import { type Filters, filterUsers, NO_FILTERS, nextSort, type Sort, type SortKey, sortUsers } from './users'
 
-type Column = { key: SortKey; label: string; numeric?: boolean }
+type Column = { key: SortKey; label: string }
 
 const COLUMNS: Column[] = [
   { key: 'name', label: 'Human User' },
   { key: 'createDate', label: 'Create Date' },
   { key: 'passwordChangedDate', label: 'Password Changed Date' },
-  { key: 'daysSincePasswordChange', label: 'Days since change', numeric: true },
+  { key: 'daysSincePasswordChange', label: 'Days since change' },
   { key: 'lastAccessDate', label: 'Last Access Date' },
-  { key: 'daysSinceLastAccess', label: 'Days since access', numeric: true },
+  { key: 'daysSinceLastAccess', label: 'Days since access' },
   { key: 'mfaEnabled', label: 'MFA' },
 ]
 
 // Keeps the names in view while the rest of the table scrolls sideways on a
 // narrow screen.
-const PINNED = 'sticky left-0 z-10 bg-white'
+const PINNED = 'sticky left-0 z-10'
 
-export function UsersTable({ users, asOf, policy }: UsersResponse) {
+type Props = {
+  data: UsersResponse
+  filters: Filters
+  onFilter: (filters: Filters) => void
+}
+
+export function UsersTable({ data: { users, asOf, policy }, filters, onFilter }: Props) {
   // null is the order the API sent, which is the order of the assignment.
   const [sort, setSort] = useState<Sort | null>(null)
+  const shown = sortUsers(filterUsers(users, filters), sort)
+
+  // Measured over everyone, so the bars keep their length as filters change.
+  const longest = (key: 'daysSincePasswordChange' | 'daysSinceLastAccess') =>
+    Math.max(1, ...users.map((user) => user[key] ?? 0))
+  const longestChange = longest('daysSincePasswordChange')
+  const longestAccess = longest('daysSinceLastAccess')
 
   return (
-    <TableFrame sort={sort} onSort={(key) => setSort(nextSort(sort, key))}>
-      {users.length === 0 && (
+    <Panel
+      toolbar={<Toolbar users={users} shown={shown.length} filters={filters} onFilter={onFilter} />}
+      sort={sort}
+      onSort={(key) => setSort(nextSort(sort, key))}
+    >
+      {shown.length === 0 && (
         <tr>
-          <td colSpan={COLUMNS.length} className="px-4 py-10 text-center text-stone-600">
+          <td colSpan={COLUMNS.length} className="px-4 py-16 text-center text-soft">
             No users match these filters.
           </td>
         </tr>
       )}
-      {sortUsers(users, sort).map((user) => (
-        <tr key={user.id} className="group hover:bg-stone-50">
+      {shown.map((user) => (
+        <tr key={user.id} className="group align-top transition-colors hover:bg-raised">
           <th
             scope="row"
-            className={`${PINNED} px-4 py-3 text-left align-top font-medium whitespace-nowrap group-hover:bg-stone-50 ${
-              user.passwordStale || user.accessStale ? 'shadow-[inset_4px_0_0_var(--color-amber-600)]' : ''
+            className={`${PINNED} bg-surface px-4 py-3 text-left font-medium whitespace-nowrap transition-colors group-hover:bg-raised ${
+              user.passwordStale || user.accessStale ? 'shadow-[inset_3px_0_0_var(--color-past-fill)]' : ''
             }`}
           >
             {user.name}
@@ -48,101 +67,186 @@ export function UsersTable({ users, asOf, policy }: UsersResponse) {
             asOf={asOf}
             beforeCreated={user.dateIssues.includes('password_changed_before_created')}
           />
-          <CountCell
-            days={user.daysSincePasswordChange}
-            pastLimit={user.passwordStale && `over ${policy.passwordMaxAgeDays} days`}
-          />
+          <td className="px-4 py-3">
+            <DayCount
+              days={user.daysSincePasswordChange}
+              limit={policy.passwordMaxAgeDays}
+              pastLimit={user.passwordStale && `over ${policy.passwordMaxAgeDays} days`}
+              longest={longestChange}
+            />
+          </td>
           <DateCell
             date={user.lastAccessDate}
             asOf={asOf}
             beforeCreated={user.dateIssues.includes('last_access_before_created')}
           />
-          <CountCell
-            days={user.daysSinceLastAccess}
-            pastLimit={user.accessStale && `${policy.accessStaleFromDays} days or more`}
-          />
-          <td className={`px-4 py-3 align-top ${user.mfaEnabled ? '' : 'font-semibold'}`}>{user.mfaEnabled ? 'Yes' : 'No'}</td>
+          <td className="px-4 py-3">
+            <DayCount
+              days={user.daysSinceLastAccess}
+              limit={policy.accessStaleFromDays}
+              pastLimit={user.accessStale && `${policy.accessStaleFromDays} days or more`}
+              longest={longestAccess}
+            />
+          </td>
+          <td className="px-4 py-3">
+            <MfaBadge enabled={user.mfaEnabled} />
+          </td>
         </tr>
       ))}
-    </TableFrame>
+    </Panel>
   )
 }
 
 /** The real headings over grey rows, so nothing jumps when the data arrives. */
 export function UsersTablePlaceholder() {
   return (
-    <TableFrame>
+    <Panel toolbar={<div className="h-9" />}>
       {Array.from({ length: 8 }, (_, row) => (
         <tr key={row} aria-hidden="true">
           {COLUMNS.map((column) => (
             <td key={column.key} className="px-4 py-3">
-              <div className="rounded bg-stone-100">&nbsp;</div>
+              <div className="rounded-md bg-line motion-safe:animate-pulse">&nbsp;</div>
             </td>
           ))}
         </tr>
       ))}
-    </TableFrame>
+    </Panel>
   )
 }
 
-type FrameProps = { sort?: Sort | null; onSort?: (key: SortKey) => void; children: ReactNode }
+type PanelProps = {
+  toolbar: ReactNode
+  sort?: Sort | null
+  onSort?: (key: SortKey) => void
+  children: ReactNode
+}
 
-function TableFrame({ sort = null, onSort, children }: FrameProps) {
+function Panel({ toolbar, sort = null, onSort, children }: PanelProps) {
   return (
-    // The scroll padding stops the pinned names from covering a heading that
-    // has just been reached with the Tab key.
-    <div className="scroll-pl-32 overflow-x-auto rounded-xl border border-stone-200 bg-white shadow-xs">
-      <table className="w-full text-sm">
-        <caption className="sr-only">Password age, last access and MFA for each user</caption>
-        <thead className="border-b border-stone-200 text-stone-600">
-          <tr>
-            {COLUMNS.map((column) => (
-              <th
-                key={column.key}
-                scope="col"
-                aria-sort={sort?.key === column.key ? sort.direction : undefined}
-                className={`px-4 py-3 align-bottom font-medium ${column.numeric ? 'text-right' : 'text-left'} ${
-                  column.key === 'name' ? PINNED : ''
-                }`}
-              >
-                {onSort ? (
-                  <SortButton column={column} sort={sort} onClick={() => onSort(column.key)} />
-                ) : (
-                  column.label
-                )}
-              </th>
-            ))}
-          </tr>
-        </thead>
-        <tbody className="divide-y divide-stone-100">{children}</tbody>
-      </table>
+    <div className="overflow-hidden rounded-2xl bg-surface shadow-card ring-1 ring-line">
+      <div className="px-4 py-3">{toolbar}</div>
+      {/* The scroll padding stops the pinned names from covering a heading that
+          has just been reached with the Tab key. */}
+      <div className="scroll-pl-36 overflow-x-auto border-y border-line">
+        <table className="w-full text-sm">
+          <caption className="sr-only">Password age, last access and MFA for each user</caption>
+          <thead className="border-b border-line bg-raised text-xs text-soft">
+            <tr>
+              {COLUMNS.map((column) => (
+                <th
+                  key={column.key}
+                  scope="col"
+                  aria-sort={sort?.key === column.key ? sort.direction : undefined}
+                  className={`px-4 py-2.5 text-left align-bottom font-medium ${
+                    column.key === 'name' ? `${PINNED} bg-raised` : ''
+                  }`}
+                >
+                  {onSort ? (
+                    <SortButton column={column} sort={sort} onClick={() => onSort(column.key)} />
+                  ) : (
+                    column.label
+                  )}
+                </th>
+              ))}
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-line">{children}</tbody>
+        </table>
+      </div>
+      <p className="flex flex-wrap items-center gap-x-5 gap-y-1 px-4 py-3 text-xs text-soft">
+        <LegendItem colour="bg-within">Days within the limit</LegendItem>
+        <LegendItem colour="bg-past-fill">Days past the limit</LegendItem>
+      </p>
+    </div>
+  )
+}
+
+function LegendItem({ colour, children }: { colour: string; children: ReactNode }) {
+  return (
+    <span className="flex items-center gap-2">
+      <span className={`h-1 w-5 rounded-full ${colour}`} aria-hidden="true" />
+      {children}
+    </span>
+  )
+}
+
+type ToolbarProps = {
+  /** Everyone, so the totals do not move as filters change. */
+  users: UsersResponse['users']
+  shown: number
+  filters: Filters
+  onFilter: (filters: Filters) => void
+}
+
+function Toolbar({ users, shown, filters, onFilter }: ToolbarProps) {
+  const resultRef = useRef<HTMLOutputElement>(null)
+  // Not the same as "some users are hidden": a filter can match everyone.
+  const inUse = filters.mfa !== 'all' || filters.passwordStale || filters.accessStale
+  const withMfa = users.filter((user) => user.mfaEnabled).length
+  const options = [
+    { value: 'all', label: `All (${users.length})` },
+    { value: 'yes', label: `Yes (${withMfa})` },
+    { value: 'no', label: `No (${users.length - withMfa})` },
+  ] as const
+
+  function clear() {
+    onFilter(NO_FILTERS)
+    // The button is about to disappear. Without this, keyboard users would be
+    // sent back to the top of the page.
+    resultRef.current?.focus()
+  }
+
+  return (
+    <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3 text-sm">
+      <fieldset className="flex items-center gap-3">
+        <legend className="float-left mr-3 py-1.5 font-medium">MFA</legend>
+        <div className="flex rounded-lg bg-raised p-1 ring-1 ring-line ring-inset">
+          {options.map((option) => (
+            <label
+              key={option.value}
+              className="cursor-pointer rounded-md px-3 py-1 text-soft transition-colors hover:text-ink has-checked:bg-surface has-checked:font-medium has-checked:text-ink has-checked:shadow-sm has-checked:ring-1 has-checked:ring-line has-focus-visible:outline-2 has-focus-visible:outline-accent"
+            >
+              <input
+                type="radio"
+                name="mfa"
+                className="sr-only"
+                checked={filters.mfa === option.value}
+                onChange={() => onFilter({ ...filters, mfa: option.value })}
+              />
+              {option.label}
+            </label>
+          ))}
+        </div>
+      </fieldset>
+      <div className="flex items-center gap-4">
+        {inUse && (
+          <button
+            type="button"
+            onClick={clear}
+            className="cursor-pointer font-medium text-accent underline-offset-2 hover:underline"
+          >
+            Clear filters
+          </button>
+        )}
+        <output ref={resultRef} tabIndex={-1} className="text-soft">
+          Showing {shown} of {users.length} users
+        </output>
+      </div>
     </div>
   )
 }
 
 function SortButton({ column, sort, onClick }: { column: Column; sort: Sort | null; onClick: () => void }) {
   const direction = sort?.key === column.key ? sort.direction : null
+  const Icon = direction === 'ascending' ? ArrowUp : direction === 'descending' ? ArrowDown : ChevronsUpDown
   return (
     <button
       type="button"
       onClick={onClick}
-      className={`group/sort relative hover:text-stone-900 ${column.numeric ? 'text-right' : 'text-left'} ${
-        direction ? 'text-stone-900' : ''
-      }`}
+      className={`inline-flex cursor-pointer items-end gap-1 text-left hover:text-ink ${direction ? 'text-ink' : ''}`}
     >
       {column.label}
-      {/* Sits in the cell's padding, so it takes no width from the table. */}
-      <svg
-        viewBox="0 0 12 12"
-        aria-hidden="true"
-        className={`absolute bottom-1 size-3 fill-none stroke-current stroke-2 ${
-          column.numeric ? 'right-full mr-0.5' : 'left-full ml-0.5'
-        } ${direction ? '' : 'opacity-0 group-hover/sort:opacity-50 group-focus-visible/sort:opacity-50'} ${
-          direction === 'ascending' ? 'rotate-180' : ''
-        }`}
-      >
-        <path d="M6 1.5v9M2.5 7 6 10.5 9.5 7" />
-      </svg>
+      <Icon className={`mb-px size-3.5 shrink-0 ${direction ? 'text-accent' : 'opacity-60'}`} aria-hidden="true" />
     </button>
   )
 }
@@ -151,33 +255,23 @@ function SortButton({ column, sort, onClick }: { column: Column; sort: Sort | nu
 function DateCell({ date, asOf, beforeCreated }: { date: string; asOf: string; beforeCreated?: boolean }) {
   const note = beforeCreated ? 'Before create date' : date > asOf ? `After ${formatDate(asOf)}` : null
   return (
-    <td className="px-4 py-3 align-top whitespace-nowrap text-stone-700">
+    <td className="px-4 py-3 whitespace-nowrap">
       <time dateTime={date}>{formatDate(date)}</time>
-      {note && <p className="text-xs text-stone-500">{note}</p>}
+      {note && <p className="mt-0.5 text-xs text-soft">{note}</p>}
     </td>
   )
 }
 
-/**
- * A day count, marked when it is past its limit. The mark is a border and
- * hidden text as well as a colour, so it does not depend on seeing amber.
- */
-function CountCell({ days, pastLimit }: { days: number | null; pastLimit: string | false }) {
+function MfaBadge({ enabled }: { enabled: boolean }) {
+  const Icon = enabled ? ShieldCheck : ShieldOff
   return (
-    <td className="px-4 py-3 text-right align-top tabular-nums">
-      {days === null ? (
-        <span className="px-2">
-          <span aria-hidden="true">–</span>
-          <span className="sr-only">No count</span>
-        </span>
-      ) : pastLimit ? (
-        <span className="rounded-md bg-amber-100 px-2 py-0.5 font-semibold text-amber-900 ring-1 ring-amber-600 ring-inset">
-          {days}
-          <span className="sr-only">, {pastLimit}</span>
-        </span>
-      ) : (
-        <span className="px-2">{days}</span>
-      )}
-    </td>
+    <span
+      className={`inline-flex items-center gap-1.5 rounded-full px-2 py-0.5 text-xs font-medium ${
+        enabled ? 'bg-ok-tint text-ok' : 'bg-risk-tint text-risk'
+      }`}
+    >
+      <Icon className="size-3.5" aria-hidden="true" />
+      {enabled ? 'Yes' : 'No'}
+    </span>
   )
 }

@@ -9,25 +9,25 @@ const within: Partial<User> = { passwordStale: false, accessStale: false }
 
 describe('summarize', () => {
   test.each([
-    ['some users past a limit', sample, '7 of 8 users are past a limit. 4 of them have no MFA.'],
+    ['some users past a limit', sample, ['7 of 8 users are past a limit.', '4 of them have no MFA.']],
     [
       'everyone past both',
       sample.map((user) => ({ ...user, ...past })),
-      'All 8 users are past both limits. 4 of them have no MFA.',
+      ['All 8 users are past both limits.', '4 of them have no MFA.'],
     ],
-    ['nobody past a limit', sample.map((user) => ({ ...user, ...within })), 'No users are past a limit.'],
+    ['nobody past a limit', sample.map((user) => ({ ...user, ...within })), ['No users are past a limit.']],
     [
       'exactly one, without MFA',
       sample.map((user) => ({ ...user, ...(user.name === 'Human2' ? past : within) })),
-      '1 of 8 users is past a limit. 1 of them has no MFA.',
+      ['1 of 8 users is past a limit.', '1 of them has no MFA.'],
     ],
     [
       'everyone flagged has MFA',
       sample.filter((user) => user.mfaEnabled),
-      '3 of 4 users are past a limit. All of them have MFA.',
+      ['3 of 4 users are past a limit.', 'All of them have MFA.'],
     ],
-  ])('%s', (_name, users, sentence) => {
-    expect(summarize(users)).toBe(sentence)
+  ])('%s', (_name, users, sentences) => {
+    expect(summarize(users)).toEqual(sentences)
   })
 })
 

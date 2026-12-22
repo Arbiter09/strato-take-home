@@ -37,7 +37,7 @@ function renderApp({ address = '/', replies = [ok(sample)] } = {}) {
 
 /** The body rows once loaded, each as the text of its cells. */
 async function tableRows() {
-  await screen.findByRole('row', { name: /Foo Bar1/ })
+  await screen.findByText(/^Showing \d+ of \d+ users$/)
   const [, body] = within(screen.getByRole('table')).getAllByRole('rowgroup')
   return within(body!)
     .getAllByRole('row')
@@ -131,6 +131,15 @@ test('a heading sorts the table and says which way', async () => {
 
 describe('filters', () => {
   const names = async () => (await tableRows()).map((row) => row[0])
+  const card = (name: RegExp) => screen.getByRole('button', { name })
+
+  test('the cards count everyone they apply to', async () => {
+    renderApp()
+    await tableRows()
+    expect(card(/^Password over 365 days/).textContent).toContain('6 of 8 users')
+    expect(card(/^No access in 90\+ days/).textContent).toContain('6 of 8 users')
+    expect(card(/^No MFA/).textContent).toContain('4 of 8 users')
+  })
 
   test('narrow the table, say how many are left, and can be cleared', async () => {
     const user = userEvent.setup()
@@ -138,7 +147,7 @@ describe('filters', () => {
     await tableRows()
 
     await user.click(screen.getByRole('radio', { name: 'Yes (4)' }))
-    await user.click(screen.getByRole('checkbox', { name: 'No access in 90+ days (6)' }))
+    await user.click(card(/^No access in 90\+ days/))
     expect(await names()).toEqual(['Foo Bar1', 'Foo3 Bar3', 'Human1'])
     const result = screen.getByRole('status')
     expect(result.textContent).toBe('Showing 3 of 8 users')
@@ -163,11 +172,24 @@ describe('filters', () => {
     await tableRows()
     expect(screen.queryByRole('button', { name: 'Clear filters' })).toBeNull()
 
-    const checkbox = screen.getByRole<HTMLInputElement>('checkbox', { name: 'Password over 365 days (6)' })
-    await user.click(checkbox)
+    await user.click(card(/^Password over 365 days/))
+    expect(card(/^Password over 365 days/).getAttribute('aria-pressed')).toBe('true')
     expect(screen.getByRole('status').textContent).toBe('Showing 6 of 6 users')
     await user.click(screen.getByRole('button', { name: 'Clear filters' }))
-    expect(checkbox.checked).toBe(false)
+    expect(card(/^Password over 365 days/).getAttribute('aria-pressed')).toBe('false')
+  })
+
+  test('the No MFA card and the MFA switch are the same filter', async () => {
+    const user = userEvent.setup()
+    renderApp()
+    await tableRows()
+
+    await user.click(card(/^No MFA/))
+    expect(screen.getByRole<HTMLInputElement>('radio', { name: 'No (4)' }).checked).toBe(true)
+    expect(await names()).toEqual(['Foo1 Bar1', 'Foo2 Bar2', 'Foo Bar4', 'Human2'])
+
+    await user.click(screen.getByRole('radio', { name: 'All (8)' }))
+    expect(card(/^No MFA/).getAttribute('aria-pressed')).toBe('false')
   })
 })
 
@@ -177,17 +199,21 @@ describe('the date counted to', () => {
     await tableRows()
     expect(fetchMock.mock.calls[0]![0]).toBe('/api/users')
     expect(countedTo()).toBe('May 18 2025')
-    expect(screen.getByRole('link', { name: 'Compare with May 18 2025' }).getAttribute('href')).toBe(
-      '/?asOf=2025-05-18',
-    )
+    expect(document.body.textContent).toContain('Live')
+
+    const other = screen.getByRole('link', { name: 'May 18 2025' })
+    expect(other.getAttribute('href')).toBe('/?asOf=2025-05-18')
+    expect(other.getAttribute('aria-current')).toBeNull()
   })
 
-  test('can be fixed in the address, and the page then says it is not today', async () => {
+  test('can be fixed in the address, and the page then says it is not live', async () => {
     const fetchMock = renderApp({ address: '/?asOf=2025-05-18' })
     await tableRows()
     expect(fetchMock.mock.calls[0]![0]).toBe('/api/users?asOf=2025-05-18')
-    expect(screen.getByText(/not today/).textContent).toContain('Counted to May 18 2025 (UTC), not today.')
-    expect(screen.getByRole('link', { name: 'Show today' }).getAttribute('href')).toBe('/')
+    expect(document.body.textContent).toContain('Current records, not a snapshot of that day.')
+    expect(document.body.textContent).not.toContain('Live')
+    expect(screen.getByRole('link', { current: 'page' }).textContent).toBe('May 18 2025')
+    expect(screen.getByRole('link', { name: 'Today' }).getAttribute('href')).toBe('/')
   })
 
   test('shows what is wrong with an unusable date and offers a way back', async () => {

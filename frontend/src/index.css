@@ -1,7 +1,67 @@
 @import 'tailwindcss';
+@import '@fontsource-variable/geist';
+
+/* Colours are named by the job they do. The dark theme only swaps the values
+   below, so no component has to know which theme is showing. */
+@theme {
+  --font-sans: 'Geist Variable', ui-sans-serif, system-ui, sans-serif;
+
+  --color-canvas: #f4f6f9;
+  --color-surface: #ffffff;
+  --color-raised: #f7f8fb;
+  --color-line: #e2e6ed;
+  --color-ink: #0f172a;
+  --color-soft: #51607a;
+  --color-accent: #1d5bd6;
+
+  --color-hero: #0b1426;
+  --color-hero-soft: #a8b5cc;
+
+  /* Past one of the two limits. Nothing else is amber. */
+  --color-past: #7b3306;
+  --color-past-tint: #fef3c6;
+  --color-past-fill: #e17100;
+  --color-within: #cbd5e1;
+
+  /* No MFA, and MFA. */
+  --color-risk: #a50036;
+  --color-risk-tint: #ffe9ec;
+  --color-risk-fill: #e11d48;
+  --color-ok: #00583f;
+  --color-ok-tint: #e3f8ef;
+
+  --shadow-card: 0 1px 2px rgb(15 23 42 / 0.05), 0 8px 24px -12px rgb(15 23 42 / 0.18);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --color-canvas: #0a0f1a;
+    --color-surface: #111827;
+    --color-raised: #172033;
+    --color-line: #273349;
+    --color-ink: #e8edf5;
+    --color-soft: #a0aec4;
+    --color-accent: #8ab8ff;
+
+    --color-hero: #0f1a30;
+
+    --color-past: #fcd34d;
+    --color-past-tint: #33270d;
+    --color-past-fill: #f59e0b;
+    --color-within: #475569;
+
+    --color-risk: #fda4af;
+    --color-risk-tint: #3b1420;
+    --color-risk-fill: #fb7185;
+    --color-ok: #6ee7b7;
+    --color-ok-tint: #0f2f26;
+
+    --shadow-card: 0 1px 2px rgb(0 0 0 / 0.4), 0 8px 24px -12px rgb(0 0 0 / 0.6);
+  }
+}
 
 @layer base {
   :focus-visible {
-    @apply outline-2 outline-offset-2 outline-sky-700;
+    @apply outline-2 outline-offset-2 outline-accent;
   }
 }
