@@ -68,12 +68,3 @@ func TestParseDateRejectsAnythingButARealDate(t *testing.T) {
 		}
 	}
 }
-
-// mustDate keeps test tables short. It panics on a typo in the test itself.
-func mustDate(s string) Date {
-	d, err := ParseDate(s)
-	if err != nil {
-		panic(err)
-	}
-	return d
-}
