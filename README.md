@@ -52,11 +52,16 @@ npm run dev
 
 Open http://localhost:5173.
 
-If port 8080 is taken, pick another one for both sides:
+If port 8080 is taken, pick another one for both sides. In `backend`:
 
 ```bash
-PORT=8081 go run ./cmd/server                 # in backend/
-API_URL=http://127.0.0.1:8081 npm run dev     # in frontend/
+PORT=8081 go run ./cmd/server
+```
+
+And in `frontend`:
+
+```bash
+API_URL=http://127.0.0.1:8081 npm run dev
 ```
 
 ## Run the tests
@@ -155,8 +160,9 @@ unnoticed.
 
 **Few dependencies.** The API uses only Go's standard library. The page adds
 TanStack Query, for refreshing, retrying and keeping the last good rows,
-Tailwind for styling, and Lucide for icons. Sorting and filtering eight rows are
-plain functions in [users.ts](frontend/src/users.ts), not a table library.
+Tailwind for styling, and Lucide icons and the Geist font for looks. Sorting and
+filtering eight rows are plain functions in
+[users.ts](frontend/src/users.ts), not a table library.
 
 **One deployment on one domain.** Vercel serves the page and runs the same Go
 server that runs locally, so there is no CORS to configure and the page can keep
