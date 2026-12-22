@@ -44,6 +44,9 @@ async function tableRows() {
     .map((row) => Array.from(row.children, (cell) => cell.textContent))
 }
 
+/** The day the page says its counts belong to. */
+const countedTo = () => /Counted to (.+?) \(UTC\)/.exec(document.body.textContent)?.[1]
+
 describe('the table', () => {
   test('has the columns and rows of the assignment, in its order', async () => {
     renderApp()
@@ -169,16 +172,22 @@ describe('filters', () => {
 })
 
 describe('the date counted to', () => {
-  test('is today, as the API sees it, unless the address names one', async () => {
+  test('is today, as the API sees it, with a link to the date of the assignment', async () => {
     const fetchMock = renderApp()
-    await screen.findByText('Counted to May 18 2025 (UTC)')
+    await tableRows()
     expect(fetchMock.mock.calls[0]![0]).toBe('/api/users')
+    expect(countedTo()).toBe('May 18 2025')
+    expect(screen.getByRole('link', { name: 'Compare with May 18 2025' }).getAttribute('href')).toBe(
+      '/?asOf=2025-05-18',
+    )
   })
 
-  test('is passed on from the address', async () => {
+  test('can be fixed in the address, and the page then says it is not today', async () => {
     const fetchMock = renderApp({ address: '/?asOf=2025-05-18' })
     await tableRows()
     expect(fetchMock.mock.calls[0]![0]).toBe('/api/users?asOf=2025-05-18')
+    expect(screen.getByText(/not today/).textContent).toContain('Counted to May 18 2025 (UTC), not today.')
+    expect(screen.getByRole('link', { name: 'Show today' }).getAttribute('href')).toBe('/')
   })
 
   test('shows what is wrong with an unusable date and offers a way back', async () => {
@@ -205,7 +214,7 @@ describe('staying live', () => {
     await act(() => vi.advanceTimersByTimeAsync(60_000))
 
     expect((await tableRows())[0]![3]).toContain('1326')
-    screen.getByText('Counted to May 19 2025 (UTC)')
+    expect(countedTo()).toBe('May 19 2025')
   })
 
   test('a failed refresh keeps the rows, says so, and is made good by the next one', async () => {
@@ -219,7 +228,7 @@ describe('staying live', () => {
 
     await act(() => vi.advanceTimersByTimeAsync(60_000))
     expect(screen.queryByRole('alert')).toBeNull()
-    screen.getByText('Counted to May 19 2025 (UTC)')
+    expect(countedTo()).toBe('May 19 2025')
   })
 
   test('counts to a fixed date are not asked for again', async () => {
