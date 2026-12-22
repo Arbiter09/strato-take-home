@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'vitest'
 import sampleFile from '../../backend/internal/api/testdata/users-2025-05-18.json'
 import type { User, UsersResponse } from './api'
-import { filterUsers, NO_FILTERS, summarize } from './users'
+import { filterUsers, nextSort, NO_FILTERS, type Sort, sortUsers, summarize } from './users'
 
 const sample = (sampleFile as UsersResponse).users
 const past: Partial<User> = { passwordStale: true, accessStale: true }
@@ -50,4 +50,51 @@ describe('filterUsers', () => {
     expect(names({ mfa: 'yes', accessStale: true })).toEqual(['Foo Bar1', 'Foo3 Bar3', 'Human1'])
     expect(names({ mfa: 'yes', accessStale: true, passwordStale: true })).toEqual(['Foo Bar1', 'Foo3 Bar3'])
   })
+})
+
+describe('sortUsers', () => {
+  const names = (key: Sort['key'], direction: Sort['direction']) =>
+    sortUsers(sample, { key, direction }).map((user) => user.name)
+
+  test('puts a user with no day count last in both directions', () => {
+    const longestFirst = names('daysSinceLastAccess', 'descending')
+    expect(longestFirst).toEqual([
+      'Foo3 Bar3',
+      'Foo Bar4',
+      'Human1',
+      'Foo Bar1',
+      'Foo1 Bar1',
+      'Foo2 Bar2',
+      'Human2',
+      'Human3',
+    ])
+    expect(names('daysSinceLastAccess', 'ascending')).toEqual([...longestFirst.slice(0, 7).toReversed(), 'Human3'])
+  })
+
+  test('keeps ties in their original order in both directions', () => {
+    // Human1 and Human3 changed their passwords on the same day.
+    expect(names('daysSincePasswordChange', 'ascending').slice(0, 2)).toEqual(['Human1', 'Human3'])
+    expect(names('daysSincePasswordChange', 'descending').slice(-2)).toEqual(['Human1', 'Human3'])
+  })
+
+  test('sorts dates by time, names by letter and MFA with "No" first', () => {
+    expect(names('passwordChangedDate', 'ascending')[0]).toBe('Foo1 Bar1')
+    expect(names('name', 'ascending').slice(0, 3)).toEqual(['Foo Bar1', 'Foo Bar4', 'Foo1 Bar1'])
+    expect(names('mfaEnabled', 'ascending').slice(0, 4)).toEqual(['Foo1 Bar1', 'Foo2 Bar2', 'Foo Bar4', 'Human2'])
+  })
+
+  test('leaves the list it was given alone', () => {
+    const before = [...sample]
+    names('name', 'descending')
+    expect(sample).toEqual(before)
+  })
+})
+
+test('clicking a heading sorts, reverses, then restores the original order', () => {
+  const first = nextSort(null, 'daysSinceLastAccess')
+  const second = nextSort(first, 'daysSinceLastAccess')
+  expect(first).toEqual({ key: 'daysSinceLastAccess', direction: 'descending' })
+  expect(second).toEqual({ key: 'daysSinceLastAccess', direction: 'ascending' })
+  expect(nextSort(second, 'daysSinceLastAccess')).toBeNull()
+  expect(nextSort(first, 'name')).toEqual({ key: 'name', direction: 'ascending' })
 })

@@ -108,6 +108,24 @@ describe('the table', () => {
   })
 })
 
+test('a heading sorts the table and says which way', async () => {
+  const user = userEvent.setup()
+  renderApp()
+  await tableRows()
+  const heading = screen.getByRole('columnheader', { name: 'Days since access' })
+  expect(heading.getAttribute('aria-sort')).toBeNull()
+
+  // Reached and pressed with the keyboard, as a button should allow.
+  within(heading).getByRole('button').focus()
+  await user.keyboard('{Enter}')
+  expect(heading.getAttribute('aria-sort')).toBe('descending')
+  expect((await tableRows()).map((row) => row[0]).slice(0, 2)).toEqual(['Foo3 Bar3', 'Foo Bar4'])
+
+  await user.keyboard('{Enter}')
+  expect(heading.getAttribute('aria-sort')).toBe('ascending')
+  expect((await tableRows()).map((row) => row[0]).slice(0, 2)).toEqual(['Human2', 'Foo2 Bar2'])
+})
+
 describe('filters', () => {
   const names = async () => (await tableRows()).map((row) => row[0])
 

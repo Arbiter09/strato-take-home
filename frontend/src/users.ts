@@ -32,3 +32,41 @@ export function filterUsers(users: User[], filters: Filters): User[] {
       (!filters.accessStale || user.accessStale),
   )
 }
+
+export type SortKey = Exclude<keyof User, 'id' | 'passwordStale' | 'accessStale' | 'dateIssues'>
+export type Sort = { key: SortKey; direction: 'ascending' | 'descending' }
+
+/**
+ * Returns the users in sorted order. Users with no value for the column come
+ * last in both directions, and ties keep the order they came in.
+ */
+export function sortUsers(users: User[], sort: Sort | null): User[] {
+  if (sort === null) return users
+  const sign = sort.direction === 'ascending' ? 1 : -1
+  return users.toSorted((a, b) => {
+    const [x, y] = [a[sort.key], b[sort.key]]
+    if (x === null || y === null) return Number(x === null) - Number(y === null)
+    return sign * compare(x, y)
+  })
+}
+
+function compare(x: string | number | boolean, y: string | number | boolean): number {
+  // Numeric, so that a "Human10" would follow "Human9" and not "Human1".
+  if (typeof x === 'string') return x.localeCompare(String(y), 'en', { numeric: true })
+  return Number(x) - Number(y)
+}
+
+/**
+ * The sort after a click on a heading: the most useful direction first, then
+ * the other way, then back to the original order.
+ */
+export function nextSort(current: Sort | null, key: SortKey): Sort | null {
+  // Longest first for the day counts. For dates, names and MFA, ascending
+  // already puts the oldest, the first letter and "No" on top.
+  const longestFirst = key === 'daysSincePasswordChange' || key === 'daysSinceLastAccess'
+  const [first, second] = longestFirst
+    ? (['descending', 'ascending'] as const)
+    : (['ascending', 'descending'] as const)
+  if (current?.key !== key) return { key, direction: first }
+  return current.direction === first ? { key, direction: second } : null
+}
