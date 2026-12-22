@@ -20,12 +20,16 @@ func main() {
 	}
 
 	server := &http.Server{
-		Addr:              addr,
-		Handler:           api.NewHandler(users.Sample(), time.Now),
-		ReadHeaderTimeout: 5 * time.Second,
+		Addr:         addr,
+		Handler:      api.NewHandler(users.Sample(), time.Now),
+		ReadTimeout:  5 * time.Second,
+		WriteTimeout: 10 * time.Second,
+		// Go's HTTP client keeps unused connections for 90 seconds. Waiting longer
+		// means a proxy built on it never picks one this server just closed.
+		IdleTimeout: 2 * time.Minute,
 	}
 
-	slog.Info("listening", "addr", addr)
+	slog.Info("starting", "addr", addr)
 	if err := server.ListenAndServe(); err != nil {
 		slog.Error("server stopped", "error", err)
 		os.Exit(1)
