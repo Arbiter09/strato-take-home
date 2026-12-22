@@ -25,10 +25,16 @@ jobs:
         run: test -z "$(gofmt -l .)" || { gofmt -d .; exit 1; }
       - name: Vet
         run: go vet ./...
+      # Away from UTC on both sides, where a forgotten conversion shows up.
       - name: Test
         run: go test -race ./...
+        env:
+          TZ: America/Los_Angeles
       - name: Test on the oldest supported Go version
-        run: GOTOOLCHAIN=go1.26.0 go test ./...
+        run: go test ./...
+        env:
+          TZ: Asia/Tokyo
+          GOTOOLCHAIN: go1.26.0
 
   web:
     name: React app (Node ${{ matrix.node }})

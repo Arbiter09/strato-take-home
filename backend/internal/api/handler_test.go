@@ -1,13 +1,13 @@
 package api
 
 import (
-	"bytes"
 	"encoding/json"
 	"flag"
 	"net/http"
 	"net/http/httptest"
 	"os"
 	"reflect"
+	"sync"
 	"testing"
 	"time"
 
@@ -26,12 +26,15 @@ func TestUsersResponse(t *testing.T) {
 	if rec.Code != http.StatusOK {
 		t.Fatalf("status = %d, want 200", rec.Code)
 	}
+	// Result holds the headers as they were sent. rec.Header would also show
+	// ones set too late to reach the client.
+	sent := rec.Result().Header
 	for header, want := range map[string]string{
 		"Content-Type":           "application/json",
 		"Cache-Control":          "no-store",
 		"X-Content-Type-Options": "nosniff",
 	} {
-		if got := rec.Header().Get(header); got != want {
+		if got := sent.Get(header); got != want {
 			t.Errorf("%s = %q, want %q", header, got, want)
 		}
 	}
@@ -51,8 +54,8 @@ func TestUsersResponse(t *testing.T) {
 	}
 }
 
-// One handler, asked just before and just after midnight. This fails if the
-// date is ever read once and kept.
+// One handler, asked just before and just after midnight UTC. This fails if the
+// date is ever read once and kept, or taken from the clock's own time zone.
 func TestCountsRollOverAtMidnightUTC(t *testing.T) {
 	var clock time.Time
 	handler := NewHandler(users.Sample(), func() time.Time { return clock })
@@ -62,8 +65,8 @@ func TestCountsRollOverAtMidnightUTC(t *testing.T) {
 		asOf      string
 		sinceEdit float64
 	}{
-		{"2026-12-22T23:59:59Z", "2026-12-22", 1908},
-		{"2026-12-23T00:00:00Z", "2026-12-23", 1909},
+		{"2026-12-22T18:59:59-05:00", "2026-12-22", 1908},
+		{"2026-12-22T19:00:00-05:00", "2026-12-23", 1909},
 	} {
 		var err error
 		if clock, err = time.Parse(time.RFC3339, tt.now); err != nil {
@@ -77,6 +80,50 @@ func TestCountsRollOverAtMidnightUTC(t *testing.T) {
 		if body["asOf"] != tt.asOf || first["daysSincePasswordChange"] != tt.sinceEdit {
 			t.Errorf("at %s: asOf = %v, first count = %v; want %s and %v",
 				tt.now, body["asOf"], first["daysSincePasswordChange"], tt.asOf, tt.sinceEdit)
+		}
+	}
+}
+
+func TestDaysBeforeAnyEventHaveNoCounts(t *testing.T) {
+	rec := get(t, "/api/users?asOf=2018-01-01", time.Now)
+	body := decode(t, rec.Body.Bytes()).(map[string]any)
+	for _, item := range body["users"].([]any) {
+		user := item.(map[string]any)
+		for _, field := range []string{"daysSincePasswordChange", "daysSinceLastAccess"} {
+			if value, present := user[field]; !present || value != nil {
+				t.Errorf("%s: %s = %v (present: %t), want null", user["name"], field, value, present)
+			}
+		}
+		for _, field := range []string{"passwordStale", "accessStale"} {
+			if user[field] != false {
+				t.Errorf("%s: %s = %v, want false", user["name"], field, user[field])
+			}
+		}
+	}
+}
+
+// Requests for two different days at once. With -race, as in CI, this also
+// fails if requests ever share memory.
+func TestRequestsDoNotShareState(t *testing.T) {
+	handler := NewHandler(users.Sample(), time.Now)
+	days := []string{"2025-05-18", "2026-05-18", "2025-05-18", "2026-05-18"}
+
+	recorders := make([]*httptest.ResponseRecorder, len(days))
+	var wg sync.WaitGroup
+	for i, day := range days {
+		recorders[i] = httptest.NewRecorder()
+		wg.Go(func() {
+			handler.ServeHTTP(recorders[i], httptest.NewRequest(http.MethodGet, "/api/users?asOf="+day, nil))
+		})
+	}
+	wg.Wait()
+
+	for i, day := range days {
+		body := decode(t, recorders[i].Body.Bytes()).(map[string]any)
+		first := body["users"].([]any)[0].(map[string]any)["daysSincePasswordChange"]
+		want := map[string]float64{"2025-05-18": 1325, "2026-05-18": 1690}[day]
+		if body["asOf"] != day || first != want {
+			t.Errorf("asked for %s: asOf = %v, first count = %v, want %v", day, body["asOf"], first, want)
 		}
 	}
 }
@@ -125,8 +172,9 @@ func get(t *testing.T, target string, now func() time.Time) *httptest.ResponseRe
 func decode(t *testing.T, data []byte) any {
 	t.Helper()
 	var value any
-	if err := json.NewDecoder(bytes.NewReader(data)).Decode(&value); err != nil {
-		t.Fatalf("not JSON: %v\n%s", err, data)
+	// Unlike a Decoder, Unmarshal also rejects anything after the first value.
+	if err := json.Unmarshal(data, &value); err != nil {
+		t.Fatalf("not one JSON value: %v\n%s", err, data)
 	}
 	return value
 }

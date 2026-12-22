@@ -113,6 +113,24 @@ func TestDateIssues(t *testing.T) {
 	}
 }
 
+func TestDateIssueRules(t *testing.T) {
+	created := mustDate("2025-01-10")
+
+	sameDay := User{Created: created, PasswordChanged: created, LastAccess: created}
+	if got := Assess(sameDay, created).DateIssues; len(got) != 0 {
+		t.Errorf("everything on the creation day: issues = %v, want none", got)
+	}
+
+	tooEarly := User{Created: created, PasswordChanged: created - 1, LastAccess: created - 1}
+	got := Assess(tooEarly, created+400)
+	if want := []DateIssue{PasswordChangedBeforeCreated, LastAccessBeforeCreated}; !slices.Equal(got.DateIssues, want) {
+		t.Errorf("both dates too early: issues = %v, want %v", got.DateIssues, want)
+	}
+	if !got.PasswordStale || !got.AccessStale {
+		t.Error("a date issue must not hide a limit that was passed")
+	}
+}
+
 func format(days *int) string {
 	if days == nil {
 		return "none"
