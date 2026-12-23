@@ -1,17 +1,18 @@
 import { CalendarClock, CloudOff, RotateCw, TriangleAlert } from 'lucide-react'
 import { useRef, useState } from 'react'
 import { ApiError } from './api'
+import { DatePicker } from './DatePicker'
 import { FilterCards, FilterCardsPlaceholder } from './FilterCards'
 import { formatDate } from './format'
 import { PageHeader } from './PageHeader'
-import { NO_FILTERS, summarize } from './users'
+import { useAsOf } from './useAsOf'
+import { firstCreateDate, NO_FILTERS, summarize } from './users'
 import { UsersTable, UsersTablePlaceholder } from './UsersTable'
 import { useUsers } from './useUsers'
 
 export function App() {
-  // ?asOf=2025-05-18 in the page's own address counts to that day instead.
-  const asOf = new URLSearchParams(window.location.search).get('asOf')
-  const { data, error, refetch } = useUsers(asOf)
+  const [asOf, setAsOf] = useAsOf()
+  const { data, error, refetch, isPlaceholderData } = useUsers(asOf)
   const [filters, setFilters] = useState(NO_FILTERS)
   const mainRef = useRef<HTMLElement>(null)
 
@@ -23,7 +24,16 @@ export function App() {
 
   return (
     <>
-      <PageHeader asOf={asOf}>
+      <PageHeader
+        picker={
+          <DatePicker
+            day={asOf ?? data?.asOf ?? ''}
+            asOf={asOf}
+            earliest={data && firstCreateDate(data.users)}
+            onPick={setAsOf}
+          />
+        }
+      >
         {data ? (
           <>
             <p className="text-2xl font-semibold tracking-tight text-balance sm:text-3xl">
@@ -33,7 +43,7 @@ export function App() {
                 </span>
               ))}
             </p>
-            <CountedTo date={formatDate(data.asOf)} fixed={asOf !== null} refreshing={!error} />
+            <CountedTo date={formatDate(data.asOf)} fixed={data.fixed} refreshing={!error} />
           </>
         ) : (
           !error && (
@@ -49,7 +59,9 @@ export function App() {
       <main
         ref={mainRef}
         tabIndex={-1}
-        className="mx-auto -mt-12 max-w-6xl space-y-4 px-4 pb-12 outline-none sm:px-6"
+        aria-busy={isPlaceholderData}
+        // Dimmed while another day loads. The delay spares quick answers a flicker.
+        className="mx-auto -mt-12 max-w-6xl space-y-4 px-4 pb-12 outline-none transition-opacity aria-busy:opacity-60 aria-busy:delay-150 sm:px-6"
       >
         {/* Data comes first: after a failed refresh there is an error, but the
             rows already on screen are still worth showing. */}

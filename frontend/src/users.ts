@@ -24,6 +24,12 @@ export function summarize(users: User[]): string[] {
   ]
 }
 
+/** The day the first account was created. There is nobody to count before it. */
+export function firstCreateDate(users: User[]): string | undefined {
+  // Dates written as YYYY-MM-DD sort by time as plain text.
+  return users.map((user) => user.createDate).sort()[0]
+}
+
 export type Filters = {
   mfa: 'all' | 'yes' | 'no'
   passwordStale: boolean

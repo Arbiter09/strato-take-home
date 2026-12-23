@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { act, cleanup, render, screen, within } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, test, vi } from 'vitest'
 // The response the Go tests check, so both sides agree on its shape.
@@ -9,6 +9,11 @@ import { App } from './App'
 import { QUERY_DEFAULTS } from './queryDefaults'
 
 const sample = sampleFile as UsersResponse
+const nextDay: UsersResponse = {
+  ...sample,
+  asOf: '2025-05-19',
+  users: sample.users.map((user) => ({ ...user, daysSincePasswordChange: user.daysSincePasswordChange! + 1 })),
+}
 
 afterEach(() => {
   cleanup()
@@ -16,11 +21,12 @@ afterEach(() => {
   vi.unstubAllGlobals()
 })
 
+type Reply = () => Response | Promise<Response>
 const ok = (body: UsersResponse) => () => Response.json(body)
 const failure = (status: number, error?: string) => () => Response.json({ error }, { status })
 
 /** Renders the page at an address. Requests get the replies in turn; the last one repeats. */
-function renderApp({ address = '/', replies = [ok(sample)], retry = false } = {}) {
+function renderApp({ address = '/', replies = [ok(sample)] as Reply[], retry = false } = {}) {
   window.history.replaceState(null, '', address)
   const queue = [...replies]
   const fetchMock = vi.fn<(url: string, init: RequestInit) => Promise<Response>>(async () =>
@@ -240,17 +246,31 @@ describe('filters', () => {
 })
 
 describe('the date counted to', () => {
-  test('is today, as the API sees it, with a link to the date of the assignment', async () => {
+  const field = () => screen.getByLabelText<HTMLInputElement>('Count days to')
+  const shortcut = (name: string) => screen.getByRole('button', { name })
+  const isPressed = (button: HTMLElement) => button.getAttribute('aria-pressed') === 'true'
+
+  /** What the browser does when a day is picked in its calendar. */
+  const pick = (day: string) => fireEvent.change(field(), { target: { value: day } })
+  /** What it does when a key changes one part of the date. */
+  const type = (key: string, day: string) => {
+    fireEvent.keyDown(field(), { key })
+    fireEvent.change(field(), { target: { value: day } })
+  }
+  const goBack = () =>
+    act(async () => {
+      window.history.back()
+      await new Promise((resolve) => setTimeout(resolve, 20)) // It takes effect a moment later.
+    })
+
+  test('is today, as the API sees it', async () => {
     const fetchMock = renderApp()
     await tableRows()
     expect(fetchMock.mock.calls[0]![0]).toBe('/api/users')
     expect(countedTo()).toBe('May 18 2025')
+    expect(field().value).toBe('2025-05-18')
     expect(document.body.textContent).toContain('Live')
-    expect(screen.getByRole('link', { current: 'page' }).textContent).toBe('Today')
-
-    const other = screen.getByRole('link', { name: 'May 18 2025' })
-    expect(other.getAttribute('href')).toBe('/?asOf=2025-05-18')
-    expect(other.getAttribute('aria-current')).toBeNull()
+    expect(isPressed(shortcut('Today'))).toBe(true)
   })
 
   test('can be fixed in the address, and the page then says it is not live', async () => {
@@ -259,8 +279,100 @@ describe('the date counted to', () => {
     expect(fetchMock.mock.calls[0]![0]).toBe('/api/users?asOf=2025-05-18')
     expect(document.body.textContent).toContain('Current records, without newer accounts.')
     expect(document.body.textContent).not.toContain('Live')
-    expect(screen.getByRole('link', { current: 'page' }).textContent).toBe('May 18 2025')
-    expect(screen.getByRole('link', { name: 'Today' }).getAttribute('href')).toBe('/')
+    expect(field().value).toBe('2025-05-18')
+    expect(isPressed(shortcut('Today'))).toBe(false)
+    expect(isPressed(shortcut('Assignment’s table'))).toBe(true)
+  })
+
+  test('moves when a day is picked, keeps the filters, and moves back with the Back button', async () => {
+    const fetchMock = renderApp({ replies: [ok(sample), ok(nextDay), ok(sample)] })
+    await tableRows()
+    await userEvent.click(screen.getByRole('radio', { name: 'No (4)' }))
+
+    pick('2025-05-19')
+    await vi.waitFor(() => expect(countedTo()).toBe('May 19 2025'))
+    expect(window.location.search).toBe('?asOf=2025-05-19')
+    expect(fetchMock.mock.lastCall![0]).toBe('/api/users?asOf=2025-05-19')
+    expect(await tableRows()).toHaveLength(4)
+
+    await goBack()
+    await vi.waitFor(() => expect(countedTo()).toBe('May 18 2025'))
+    expect(field().value).toBe('2025-05-18')
+    expect(isPressed(shortcut('Today'))).toBe(true)
+  })
+
+  test('has shortcuts to the day of the assignment and back to today', async () => {
+    renderApp()
+    await tableRows()
+    await userEvent.click(shortcut('Assignment’s table'))
+    expect(window.location.search).toBe('?asOf=2025-05-18')
+    await screen.findByText('Fixed date')
+
+    await userEvent.click(shortcut('Today'))
+    expect(window.location.search).toBe('')
+    await screen.findByText('Live')
+  })
+
+  test.each([
+    ['Enter', () => fireEvent.keyDown(field(), { key: 'Enter' })],
+    ['leaving the field', () => fireEvent.blur(field())],
+  ])('waits for a typed day to be finished with %s', async (_how, finish) => {
+    const fetchMock = renderApp()
+    await tableRows()
+
+    // On the way to November the month reads January.
+    type('1', '2025-01-18')
+    type('1', '2025-11-18')
+    expect(window.location.search).toBe('')
+
+    finish()
+    expect(window.location.search).toBe('?asOf=2025-11-18')
+    await vi.waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(2))
+    expect(fetchMock.mock.lastCall![0]).toBe('/api/users?asOf=2025-11-18')
+  })
+
+  test('does not move when the field is left as it was, or on a day before the first account', async () => {
+    const fetchMock = renderApp()
+    await tableRows()
+    expect(field().min).toBe('2018-04-08')
+
+    fireEvent.blur(field())
+    type('2', '0002-05-18')
+    fireEvent.keyDown(field(), { key: 'Enter' })
+    fireEvent.blur(field())
+
+    expect(field().value).toBe('2025-05-18')
+    expect(window.location.search).toBe('')
+    expect(fetchMock).toHaveBeenCalledTimes(1)
+  })
+
+  test('keeps the rows, under their own date, until those for the new day arrive', async () => {
+    let arrive = (_response: Response) => {}
+    const slow = () => new Promise<Response>((resolve) => (arrive = resolve))
+    renderApp({ replies: [ok(sample), slow] })
+    await tableRows()
+
+    pick('2025-05-19')
+    await vi.waitFor(() => expect(screen.getByRole('main').getAttribute('aria-busy')).toBe('true'))
+    expect(await tableRows()).toHaveLength(8)
+    expect(countedTo()).toBe('May 18 2025')
+    expect(screen.queryByText('Live')).not.toBeNull()
+
+    await act(async () => arrive(Response.json(nextDay)))
+    await vi.waitFor(() => expect(countedTo()).toBe('May 19 2025'))
+    expect(screen.getByRole('main').getAttribute('aria-busy')).toBe('false')
+    expect(screen.queryByText('Live')).toBeNull()
+  })
+
+  test('is not asked for again when someone returns to a day they already picked', async () => {
+    const fetchMock = renderApp({ address: '/?asOf=2025-05-18', replies: [ok(sample), ok(nextDay)] })
+    await tableRows()
+    pick('2025-05-19')
+    await vi.waitFor(() => expect(countedTo()).toBe('May 19 2025'))
+
+    await goBack()
+    await vi.waitFor(() => expect(countedTo()).toBe('May 18 2025'))
+    expect(fetchMock).toHaveBeenCalledTimes(2)
   })
 
   test('explains a date that is both impossible and later than the day counted to', async () => {
@@ -280,12 +392,6 @@ describe('the date counted to', () => {
 })
 
 describe('staying live', () => {
-  const nextDay: UsersResponse = {
-    ...sample,
-    asOf: '2025-05-19',
-    users: sample.users.map((user) => ({ ...user, daysSincePasswordChange: user.daysSincePasswordChange! + 1 })),
-  }
-
   test('an open page moves on by itself when the day changes', async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true })
     renderApp({ replies: [ok(sample), ok(nextDay)] })

@@ -1,4 +1,4 @@
-import { useQuery } from '@tanstack/react-query'
+import { keepPreviousData, useQuery } from '@tanstack/react-query'
 import { fetchUsers } from './api'
 
 const REFRESH_MS = 60_000
@@ -14,9 +14,13 @@ const REFRESH_MS = 60_000
 export function useUsers(asOf: string | null) {
   return useQuery({
     queryKey: ['users', asOf],
-    queryFn: ({ signal }) => fetchUsers(asOf, signal),
+    // "fixed" travels with the rows, so that they are never labelled as live, or
+    // as fixed, while the rows for another day are still on their way.
+    queryFn: async ({ signal }) => ({ ...(await fetchUsers(asOf, signal)), fixed: asOf !== null }),
+    // The rows on screen stay until those for a newly picked day arrive.
+    placeholderData: keepPreviousData,
     // Counts to a fixed date never change, so they are asked for only once.
-    refetchOnWindowFocus: asOf === null,
+    staleTime: asOf === null ? 0 : Infinity,
     // After a failed first load the page waits for "Try again", since each new
     // attempt would clear the message.
     refetchInterval: (query) => (asOf === null && query.state.data ? REFRESH_MS : false),

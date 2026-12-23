@@ -31,7 +31,8 @@ The two halves share one thing, the response of `GET /api/users`:
 One request goes like this:
 
 1. The page asks for `/api/users` when it opens, every minute while its tab is
-   visible, and when someone comes back to the tab.
+   visible, and when someone comes back to the tab. Picking another day in the
+   calendar asks for that day.
 2. The handler reads the clock, or the `asOf` date in the address, and turns it
    into one calendar day in UTC.
 3. It leaves out accounts created after that day. For each of the others,
@@ -113,7 +114,31 @@ shows tomorrow's date. It is labelled UTC for that reason.
 Counting to an earlier day leaves out accounts that did not exist yet. The
 others keep their latest password change and access, because that is all the
 records hold. An earlier date is therefore not a view of the past, and the page
-says so whenever a date is set.
+says so whenever a date is set. Where the latest change or access came after the
+chosen day, there is nothing to count, so the table shows a dash and says why.
+
+A later day works too. It shows who will be past a limit by then if nobody
+changes a password or signs in.
+
+### The calendar is the browser's own
+
+The page uses the browser's date field, not a calendar library. It works with a
+keyboard and on a phone, follows the reader's language, and adds nothing to
+download. The cost is that it looks a little different in each browser.
+
+A day picked in the calendar counts at once. A typed one counts when it is
+finished, with Enter or by leaving the field, because on the way to November the
+month reads January. The calendar starts on the day the first account was
+created, since there is nobody to count before it.
+
+### Picking a day does not reload the page
+
+The chosen day is kept in the page's address and nowhere else, so every view can
+be shared and the Back button works. Only the counts are fetched. The rows on
+screen stay until the new ones arrive, filters and sorting carry over, and a day
+picked a moment ago is not fetched again. The cost is a small hook,
+[useAsOf.ts](../frontend/src/useAsOf.ts), that keeps the page and its address in
+step.
 
 ### There is no database
 
@@ -154,8 +179,8 @@ is a plain `net/http` program, so it can move elsewhere unchanged.
 - **Go:** the assignment's counts for May 18, 2025, the last fine day and the
   first flagged day of each limit, the change of day at midnight UTC, dates that
   cannot be used, and the mix of accounts in the sample.
-- **React:** what the table shows and marks, the filters and sorting, the
-  refresh, and what the page says when a request fails.
+- **React:** what the table shows and marks, the calendar, the filters and
+  sorting, the refresh, and what the page says when a request fails.
 - **Between the two:** the Go tests check the API against
   [one saved response](../backend/internal/api/testdata/users-2025-05-18.json),
   and the React tests render that same file. Neither side can change the format

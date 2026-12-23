@@ -23,8 +23,9 @@ need attention.
 - **Filters and sorting.** The cards at the top count what needs attention and
   filter the table when pressed. They combine with the MFA filter, and any
   heading sorts.
-- **Counts for another day.** Add `?asOf=2025-05-18` to the page or the API to
-  count to that day, for the accounts that existed by then.
+- **Counts for any day.** Pick a day in the calendar, or add `?asOf=2025-05-18`
+  to the page or the API. An earlier day leaves out accounts that did not exist
+  yet. A later one shows who will be past a limit by then if nothing changes.
 - **Any screen.** Follows the system's light or dark theme, fits a phone, and
   can be used with a keyboard alone.
 
@@ -156,6 +157,7 @@ each choice, and what the app would need before it handles real data. In short:
 | Days are counted in Go, not in the browser | The rule that flags an account lives in one place, so every client gets the same answer | A new day needs a new request, so the page asks again every minute |
 | A day is a calendar day in UTC | Everyone sees the same count for the same account | Late in the day in the Americas, the page already shows tomorrow's date |
 | `asOf` moves the clock, not the records | The records hold only the latest password change and access | An earlier date is not a view of the past |
+| The calendar is the browser's own date field | It works with keyboard and touch, in the reader's language, without a library | It looks a little different in each browser |
 | No database | The data is a short list that nobody edits, so there is nothing to set up | Changing the data means changing the code |
 | Few dependencies | The API needs only Go's standard library, and the page has no table or component library | Sorting, filtering and styling are written by hand |
 | One saved response serves both test suites | Neither side can change the format unnoticed | A planned change means updating that file too |
@@ -170,13 +172,15 @@ backend/
   internal/users/   dates, limits and the sample records
 frontend/src/
   App.tsx           the page and its loading and error states
-  PageHeader.tsx    the top band and the date switch
+  PageHeader.tsx    the top band
+  DatePicker.tsx    the calendar and its two shortcuts
   FilterCards.tsx   the three cards, which are also filters
   UsersTable.tsx    the table and sorting
   Toolbar.tsx       the MFA filter above the table
   DayCount.tsx      a day count and its bar
   users.ts          filtering, sorting and the summary
   useUsers.ts       loading and refreshing
+  useAsOf.ts        the day in the page's address
 docs/
   design.md         architecture, decisions and tradeoffs
 ```
