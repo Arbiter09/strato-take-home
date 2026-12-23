@@ -18,9 +18,14 @@ const COLUMNS: Column[] = [
   { key: 'mfaEnabled', label: 'MFA' },
 ]
 
+// Tighter on small screens, so that the first day count shows on a phone and
+// all seven columns fit on a tablet.
+const CELL = 'px-2 first:pl-4 sm:px-3 lg:px-4'
+
 // Keeps the names in view while the rest of the table scrolls sideways on a
-// narrow screen.
-const PINNED = 'sticky left-0 z-10'
+// narrow screen, with a thin line where the other columns slide under them.
+const PINNED =
+  'sticky left-0 z-10 after:absolute after:inset-y-0 after:right-0 after:w-px after:bg-line md:after:hidden'
 
 type Props = {
   data: UsersResponse
@@ -56,11 +61,11 @@ export function UsersTable({ data: { users, asOf, policy }, filters, onFilter }:
         <tr key={user.id} className="group align-top transition-colors hover:bg-raised">
           <th
             scope="row"
-            className={`${PINNED} bg-surface px-4 py-3 text-left font-medium whitespace-nowrap transition-colors group-hover:bg-raised ${
+            className={`${PINNED} ${CELL} bg-surface py-3 text-left font-medium whitespace-nowrap transition-colors group-hover:bg-raised ${
               user.passwordStale || user.accessStale ? 'shadow-[inset_3px_0_0_var(--color-past-fill)]' : ''
             }`}
           >
-            {user.name}
+            <span className="block w-max max-w-28 wrap-anywhere whitespace-normal sm:max-w-none">{user.name}</span>
           </th>
           <DateCell date={user.createDate} asOf={asOf} />
           <DateCell
@@ -68,7 +73,7 @@ export function UsersTable({ data: { users, asOf, policy }, filters, onFilter }:
             asOf={asOf}
             beforeCreated={user.dateIssues.includes('password_changed_before_created')}
           />
-          <td className="px-4 py-3">
+          <td className={`${CELL} py-3`}>
             <DayCount
               days={user.daysSincePasswordChange}
               limit={policy.passwordMaxAgeDays}
@@ -81,7 +86,7 @@ export function UsersTable({ data: { users, asOf, policy }, filters, onFilter }:
             asOf={asOf}
             beforeCreated={user.dateIssues.includes('last_access_before_created')}
           />
-          <td className="px-4 py-3">
+          <td className={`${CELL} py-3`}>
             <DayCount
               days={user.daysSinceLastAccess}
               limit={policy.accessStaleFromDays - 1}
@@ -89,7 +94,7 @@ export function UsersTable({ data: { users, asOf, policy }, filters, onFilter }:
               longest={longestAccess}
             />
           </td>
-          <td className="px-4 py-3">
+          <td className={`${CELL} py-3`}>
             <MfaBadge enabled={user.mfaEnabled} />
           </td>
         </tr>
@@ -101,11 +106,11 @@ export function UsersTable({ data: { users, asOf, policy }, filters, onFilter }:
 /** The real headings over grey rows, shown while the users load. */
 export function UsersTablePlaceholder() {
   return (
-    <Panel toolbar={<div className="h-9" />}>
+    <Panel toolbar={<div className="h-17 sm:h-9" />}>
       {Array.from({ length: 8 }, (_, row) => (
         <tr key={row} aria-hidden="true">
           {COLUMNS.map((column) => (
-            <td key={column.key} className="px-4 py-3">
+            <td key={column.key} className={`${CELL} py-3`}>
               <div className="rounded-md bg-line motion-safe:animate-pulse">&nbsp;</div>
             </td>
           ))}
@@ -124,7 +129,7 @@ type PanelProps = {
 
 function Panel({ toolbar, sort = null, onSort, children }: PanelProps) {
   return (
-    <div className="overflow-hidden rounded-2xl bg-surface shadow-card ring-1 ring-line">
+    <div className="panel overflow-hidden">
       <div className="px-4 py-3">{toolbar}</div>
       {/* "relative" keeps the hidden text for screen readers inside this box.
           Without it, that text makes the whole page scroll sideways on a phone.
@@ -140,7 +145,7 @@ function Panel({ toolbar, sort = null, onSort, children }: PanelProps) {
                   key={column.key}
                   scope="col"
                   aria-sort={sort?.key === column.key ? sort.direction : undefined}
-                  className={`px-4 py-2.5 text-left align-bottom font-medium ${
+                  className={`${CELL} py-2.5 text-left align-bottom font-medium ${
                     column.key === 'name' ? `${PINNED} bg-raised` : ''
                   }`}
                 >
@@ -177,13 +182,13 @@ function SortButton({ column, sort, onClick }: { column: Column; sort: Sort | nu
   const direction = sort?.key === column.key ? sort.direction : null
   const Icon = direction === 'ascending' ? ArrowUp : direction === 'descending' ? ArrowDown : ChevronsUpDown
   return (
-    // The after: classes stretch the button over the whole heading cell, which
+    // The after: classes extend the button into the padding around it, which
     // makes it easier to tap.
     <button
       type="button"
       onClick={onClick}
       onFocus={(event) => event.currentTarget.scrollIntoView?.({ block: 'nearest', inline: 'nearest' })}
-      className={`relative inline-flex cursor-pointer items-end gap-1 text-left after:absolute after:-inset-x-4 after:-inset-y-2.5 hover:text-ink ${
+      className={`relative inline-flex cursor-pointer items-end gap-1 text-left after:absolute after:-inset-x-2 after:-inset-y-2.5 sm:after:-inset-x-3 lg:after:-inset-x-4 hover:text-ink ${
         direction ? 'text-ink' : ''
       }`}
     >
@@ -196,7 +201,7 @@ function SortButton({ column, sort, onClick }: { column: Column; sort: Sort | nu
 /** A date, with notes under it when it cannot be right or has no day count. */
 function DateCell({ date, asOf, beforeCreated }: { date: string; asOf: string; beforeCreated?: boolean }) {
   return (
-    <td className="px-4 py-3 whitespace-nowrap">
+    <td className={`${CELL} py-3 whitespace-nowrap`}>
       <time dateTime={date}>{formatDate(date)}</time>
       {beforeCreated && <p className="mt-0.5 text-xs text-soft">Before create date</p>}
       {date > asOf && <p className="mt-0.5 text-xs text-soft">After {formatDate(asOf)}</p>}

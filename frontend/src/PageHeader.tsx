@@ -16,8 +16,8 @@ export function PageHeader({ asOf, children }: { asOf: string | null; children: 
             Identity hygiene
           </h1>
           <div className="flex items-center gap-4 text-hero-soft">
-            <span className="hidden items-center gap-1.5 sm:flex">
-              <FlaskConical className="size-4" aria-hidden="true" />
+            <span className="hidden items-center gap-1.5 rounded-full bg-white/10 px-2.5 py-0.5 text-xs font-medium text-white sm:flex">
+              <FlaskConical className="size-3.5" aria-hidden="true" />
               Sample data
             </span>
             <a
@@ -49,7 +49,7 @@ function DateSwitch({ asOf }: { asOf: string | null }) {
     },
   ]
   return (
-    <nav aria-label="Day to count to" className="shrink-0 text-sm md:w-64">
+    <nav aria-label="Day to count to" className="shrink-0 text-sm sm:w-64">
       <p className="mb-2 font-medium">Count days to</p>
       <div className="grid grid-cols-2 rounded-xl bg-white/10 p-1 text-center ring-1 ring-white/10 ring-inset">
         {options.map((option) => (

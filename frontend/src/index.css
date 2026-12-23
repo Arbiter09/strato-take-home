@@ -60,6 +60,11 @@
   }
 }
 
+/* The raised surface shared by the cards, the table and the messages. */
+@utility panel {
+  @apply rounded-2xl bg-surface shadow-card ring-1 ring-line forced-colors:border;
+}
+
 @layer base {
   :focus-visible {
     @apply outline-2 outline-offset-2 outline-accent;

@@ -31,7 +31,7 @@ export function Toolbar({ users, shown, filters, onFilter }: Props) {
 
   return (
     <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3 text-sm">
-      <fieldset className="flex items-center gap-3">
+      <fieldset className="flex flex-wrap items-center gap-3">
         <legend className="float-left mr-3 py-1.5 font-medium">MFA</legend>
         <div className="flex rounded-lg bg-raised p-1 ring-1 ring-line ring-inset">
           {options.map((option) => (

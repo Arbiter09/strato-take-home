@@ -9,14 +9,14 @@ type Props = {
 }
 
 /**
- * A day count with a bar beside it. The part of the bar past the limit is
+ * A day count with a bar beside it, or under it where space is short. The part of the bar past the limit is
  * amber, so users can still be told apart when every one of them is flagged.
  * The bold number and hidden text say the same without relying on colour.
  */
 export function DayCount({ days, limit, pastLimit, longest }: Props) {
   const width = (part: number) => ({ width: `${(part / longest) * 100}%` })
   return (
-    <div className="flex items-center gap-2.5 tabular-nums">
+    <div className="flex flex-col gap-1.5 tabular-nums lg:flex-row lg:items-center lg:gap-2.5">
       <span className="w-12 shrink-0 text-right">
         {days === null ? (
           <>

@@ -36,7 +36,12 @@ export function App() {
             <CountedTo date={formatDate(data.asOf)} fixed={asOf !== null} refreshing={!error} />
           </>
         ) : (
-          !error && <output className="text-2xl font-semibold tracking-tight sm:text-3xl">Loading users…</output>
+          !error && (
+            // As tall as the text that replaces it, so the page does not jump.
+            <output className="block min-h-33 text-2xl font-semibold tracking-tight sm:min-h-36 sm:text-3xl xl:min-h-27">
+              Loading users…
+            </output>
+          )
         )}
       </PageHeader>
 
@@ -53,7 +58,7 @@ export function App() {
             {error && (
               <p
                 role="alert"
-                className="flex items-center gap-3 rounded-2xl bg-surface px-4 py-3 text-sm shadow-card ring-1 ring-line"
+                className="panel flex items-center gap-3 px-4 py-3 text-sm"
               >
                 <CloudOff className="size-4 shrink-0 text-risk" aria-hidden="true" />
                 Could not refresh. These counts are for {formatDate(data.asOf)} (UTC).
@@ -110,7 +115,7 @@ function LoadError({ error, onRetry }: { error: Error; onRetry: () => void }) {
   const action =
     'mt-6 inline-flex cursor-pointer items-center gap-2 rounded-lg bg-accent px-4 py-2 text-sm font-medium text-surface hover:opacity-90'
   return (
-    <div role="alert" className="rounded-2xl bg-surface px-6 py-14 text-center shadow-card ring-1 ring-line">
+    <div role="alert" className="panel px-6 py-14 text-center">
       <span className="mx-auto grid size-12 place-items-center rounded-2xl bg-risk-tint text-risk">
         <TriangleAlert className="size-6" aria-hidden="true" />
       </span>

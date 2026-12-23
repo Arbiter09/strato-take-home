@@ -109,6 +109,13 @@ describe('the table', () => {
     )
   })
 
+  test('a count of exactly 90 days has an amber end on its bar', async () => {
+    const users = [{ ...sample.users[0]!, daysSinceLastAccess: 90 }]
+    renderApp({ replies: [ok({ ...sample, users })] })
+    await tableRows()
+    expect(screen.getByRole('table').querySelectorAll('td:nth-child(6) [style]')).toHaveLength(2)
+  })
+
   test('explains dates that cannot be right or have no count', async () => {
     renderApp()
     const dates = (await tableRows()).map(([name, , changed, , accessed]) => [name, changed, accessed])
@@ -133,6 +140,7 @@ test('a heading sorts the table and says which way', async () => {
   within(heading).getByRole('button').focus()
   await user.keyboard('{Enter}')
   expect(heading.getAttribute('aria-sort')).toBe('descending')
+  expect(screen.getAllByRole('columnheader').filter((other) => other.hasAttribute('aria-sort'))).toEqual([heading])
   expect((await tableRows()).map((row) => row[0]).slice(0, 2)).toEqual(['Foo3 Bar3', 'Foo Bar4'])
 
   await user.keyboard('{Enter}')
@@ -196,6 +204,27 @@ describe('filters', () => {
     expect(card(/^Password over 365 days/).getAttribute('aria-pressed')).toBe('false')
   })
 
+  test('each card switches its own filter on and off and leaves the others alone', async () => {
+    const user = userEvent.setup()
+    renderApp()
+    await tableRows()
+    const cards = [/^Password over/, /^No access in/, /^No MFA/].map((name) => card(name))
+    const pressed = () => cards.map((button) => button.getAttribute('aria-pressed') === 'true')
+
+    for (const button of cards) await user.click(button)
+    expect(pressed()).toEqual([true, true, true])
+    expect(await names()).toEqual(['Foo1 Bar1', 'Foo2 Bar2', 'Foo Bar4'])
+
+    await user.click(cards[1]!)
+    expect(pressed()).toEqual([true, false, true])
+    await user.click(cards[2]!)
+    expect(pressed()).toEqual([true, false, false])
+    await user.click(screen.getByRole('radio', { name: 'Yes (4)' }))
+    expect(pressed()).toEqual([true, false, false])
+    await user.click(cards[0]!)
+    expect(pressed()).toEqual([false, false, false])
+  })
+
   test('the No MFA card and the MFA switch are the same filter', async () => {
     const user = userEvent.setup()
     renderApp()
@@ -217,6 +246,7 @@ describe('the date counted to', () => {
     expect(fetchMock.mock.calls[0]![0]).toBe('/api/users')
     expect(countedTo()).toBe('May 18 2025')
     expect(document.body.textContent).toContain('Live')
+    expect(screen.getByRole('link', { current: 'page' }).textContent).toBe('Today')
 
     const other = screen.getByRole('link', { name: 'May 18 2025' })
     expect(other.getAttribute('href')).toBe('/?asOf=2025-05-18')

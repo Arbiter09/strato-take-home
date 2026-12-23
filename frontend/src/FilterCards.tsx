@@ -59,8 +59,8 @@ type CardProps = {
   onClick: () => void
 }
 
-// On a phone the count sits beside the icon, so three cards stay short enough to
-// leave the table in view. From sm up it gets a line of its own.
+// On a phone the count sits beside the icon, which keeps the three cards short.
+// From sm up it gets a line of its own.
 const CARD_LAYOUT =
   "grid grid-cols-[auto_1fr_auto] items-center gap-x-3 [grid-template-areas:'icon_label_label''icon_count_action''bar_bar_bar'] sm:[grid-template-areas:'icon_label_label''count_count_action''bar_bar_bar']"
 
@@ -70,17 +70,18 @@ function FilterCard({ icon: Icon, tone, label, count, total, pressed, onClick }:
       type="button"
       aria-pressed={pressed}
       onClick={onClick}
-      className={`group ${CARD_LAYOUT} cursor-pointer rounded-2xl bg-surface p-4 text-left shadow-card ring-1 ring-line transition hover:-translate-y-0.5 hover:ring-soft/50 motion-reduce:transform-none aria-pressed:ring-2 aria-pressed:ring-accent sm:p-5`}
+      className={`group ${CARD_LAYOUT} panel cursor-pointer p-4 text-left transition hover:ring-soft/50 motion-safe:hover:-translate-y-0.5 aria-pressed:ring-2 aria-pressed:ring-accent sm:py-5`}
     >
       <span className={`grid size-9 place-items-center rounded-xl [grid-area:icon] ${TONES[tone].icon}`}>
         <Icon className="size-4.5" aria-hidden="true" />
       </span>
-      <span className="text-sm font-medium text-soft [grid-area:label]">{label}</span>{' '}
+      <span className="text-sm font-medium text-balance text-soft [grid-area:label]">{label}</span>{' '}
       <span className="text-sm text-soft [grid-area:count] sm:mt-3">
         <span className="mr-0.5 text-lg font-semibold tracking-tight text-ink sm:mr-1 sm:text-3xl">{count}</span> of{' '}
-        {total} users
+        {total}
+        <span className="sm:max-md:hidden"> users</span>
       </span>{' '}
-      <span className="flex items-center gap-1 text-xs font-medium text-soft [grid-area:action] group-hover:text-accent group-aria-pressed:text-accent sm:mt-5">
+      <span className="flex items-center gap-1 text-xs font-medium text-accent [grid-area:action] sm:mt-5">
         {pressed && <Check className="size-3.5" aria-hidden="true" />}
         {pressed ? 'Filter on' : 'Filter by this'}
       </span>
@@ -99,7 +100,7 @@ export function FilterCardsPlaceholder() {
   return (
     <div className="grid gap-3 sm:grid-cols-3 sm:gap-4" aria-hidden="true">
       {['password', 'access', 'mfa'].map((card) => (
-        <div key={card} className="h-25 rounded-2xl bg-surface p-4 shadow-card ring-1 ring-line sm:h-34 sm:p-5">
+        <div key={card} className="panel h-24.5 p-4 sm:h-35.5 sm:py-5">
           <div className="size-9 rounded-xl bg-line motion-safe:animate-pulse" />
         </div>
       ))}
