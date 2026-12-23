@@ -7,6 +7,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"reflect"
+	"slices"
 	"sync"
 	"testing"
 	"time"
@@ -76,19 +77,39 @@ func TestCountsRollOverAtMidnightUTC(t *testing.T) {
 		handler.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/api/users", nil))
 
 		body := decode(t, rec.Body.Bytes()).(map[string]any)
+		if body["asOf"] != tt.asOf {
+			t.Fatalf("at %s: asOf = %v, want %s", tt.now, body["asOf"], tt.asOf)
+		}
 		first := body["users"].([]any)[0].(map[string]any)
-		if body["asOf"] != tt.asOf || first["daysSincePasswordChange"] != tt.sinceEdit {
-			t.Errorf("at %s: asOf = %v, first count = %v; want %s and %v",
-				tt.now, body["asOf"], first["daysSincePasswordChange"], tt.asOf, tt.sinceEdit)
+		if first["daysSincePasswordChange"] != tt.sinceEdit {
+			t.Errorf("at %s: first count = %v, want %v", tt.now, first["daysSincePasswordChange"], tt.sinceEdit)
+		}
+	}
+}
+
+// The day before the first accounts were created, and that day itself.
+func TestAccountsAreListedFromTheDayTheyWereCreated(t *testing.T) {
+	for day, want := range map[string][]string{
+		"2018-04-07": nil,
+		"2018-04-08": {"Foo Bar4", "Human1", "Human2"},
+	} {
+		var got []string
+		for _, user := range listOn(t, day) {
+			got = append(got, user["name"].(string))
+		}
+		if !slices.Equal(got, want) {
+			t.Errorf("on %s: users = %v, want %v", day, got, want)
 		}
 	}
 }
 
 func TestDaysBeforeAnyEventHaveNoCounts(t *testing.T) {
-	rec := get(t, "/api/users?asOf=2018-01-01", time.Now)
-	body := decode(t, rec.Body.Bytes()).(map[string]any)
-	for _, item := range body["users"].([]any) {
-		user := item.(map[string]any)
+	// Four accounts existed by then. All their recorded events came later.
+	list := listOn(t, "2019-09-20")
+	if len(list) != 4 {
+		t.Fatalf("got %d users, want 4", len(list))
+	}
+	for _, user := range list {
 		for _, field := range []string{"daysSincePasswordChange", "daysSinceLastAccess"} {
 			if value, present := user[field]; !present || value != nil {
 				t.Errorf("%s: %s = %v (present: %t), want null", user["name"], field, value, present)
@@ -167,6 +188,22 @@ func get(t *testing.T, target string, now func() time.Time) *httptest.ResponseRe
 	rec := httptest.NewRecorder()
 	NewHandler(users.Sample(), now).ServeHTTP(rec, httptest.NewRequest(http.MethodGet, target, nil))
 	return rec
+}
+
+// listOn returns the users the API lists for a day. It fails if they are not a
+// list, because null in place of [] would break a client that loops over them.
+func listOn(t *testing.T, day string) []map[string]any {
+	t.Helper()
+	body := decode(t, get(t, "/api/users?asOf="+day, time.Now).Body.Bytes()).(map[string]any)
+	items, ok := body["users"].([]any)
+	if !ok {
+		t.Fatalf("on %s: users = %v, want a list", day, body["users"])
+	}
+	list := make([]map[string]any, len(items))
+	for i, item := range items {
+		list[i] = item.(map[string]any)
+	}
+	return list
 }
 
 func decode(t *testing.T, data []byte) any {

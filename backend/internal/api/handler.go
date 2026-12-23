@@ -44,9 +44,12 @@ func NewHandler(records []users.User, now func() time.Time) http.Handler {
 			writeJSON(w, http.StatusBadRequest, errorResponse{err.Error()})
 			return
 		}
-		assessments := make([]users.Assessment, len(records))
-		for i, user := range records {
-			assessments[i] = users.Assess(user, asOf)
+		assessments := make([]users.Assessment, 0, len(records))
+		for _, user := range records {
+			// An account created after asOf did not exist on that day.
+			if user.Created <= asOf {
+				assessments = append(assessments, users.Assess(user, asOf))
+			}
 		}
 		writeJSON(w, http.StatusOK, usersResponse{
 			AsOf:   asOf,

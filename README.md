@@ -9,7 +9,7 @@ need attention.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/screenshot-dark.png">
-  <img alt="The page counted to May 18 2025: three summary cards above a table of eight users, with day counts past a limit marked in amber" src="docs/screenshot-light.png">
+  <img alt="The page counted to December 23 2026: three summary cards above a table of users. Day counts past a limit are marked in amber, and users within both limits are left plain" src="docs/screenshot-light.png">
 </picture>
 
 ## What it does
@@ -24,7 +24,7 @@ need attention.
   filter the table when pressed. They combine with the MFA filter, and any
   heading sorts.
 - **Counts for another day.** Add `?asOf=2025-05-18` to the page or the API to
-  count the same records to that day.
+  count to that day, for the accounts that existed by then.
 - **Any screen.** Follows the system's light or dark theme, fits a phone, and
   can be used with a keyboard alone.
 
@@ -80,9 +80,10 @@ run on every push.
 ## How the numbers compare with the assignment
 
 The assignment's day counts were worked out for May 18, 2025. That is the one
-date that gives all eight of its "Days since change" values, so
-[the app counted to that day](https://strato-take-home.vercel.app/?asOf=2025-05-18)
-can be compared with it row by row.
+date that gives all eight of its "Days since change" values.
+[Counted to that day](https://strato-take-home.vercel.app/?asOf=2025-05-18), the
+app shows just the assignment's eight users in the same order, so the two can be
+compared row by row.
 
 Five of its "Days since access" values do not follow from the dates beside them.
 The app goes by the dates, so it differs there:
@@ -100,14 +101,22 @@ changed before the account was created, and so was Foo3 Bar3's last access. The
 app cannot tell which date is wrong, so it keeps the count and puts a note under
 the date.
 
-Counted to today, all eight users are past both limits, because the sample
-records stop in May 2025. The page says so at the top, and the bars show who is
-furthest past.
+## The sample data
+
+Counted to today, all eight of the assignment's users are past both limits,
+because their records stop in May 2025. With only those, every row would be
+highlighted. Sixteen more, named Baz Qux, were added so that highlighted and
+plain rows sit side by side.
+
+Their dates are fixed, so that the counts go up every day as real ones would.
+From March 22, 2027 every account is past the access limit, until
+[sample.go](backend/internal/users/sample.go) gets newer dates.
 
 ## API
 
-`GET /api/users` returns every user, counted to today in UTC. Add
-`?asOf=YYYY-MM-DD` to count to another day.
+`GET /api/users` returns the users, counted to today in UTC. Add
+`?asOf=YYYY-MM-DD` to count to another day. Accounts created after that day are
+left out.
 
 ```json
 {
@@ -139,35 +148,18 @@ furthest past.
 
 ## Design notes and tradeoffs
 
-**Day counts are worked out in Go, not in the browser.** The count decides
-whether an account is flagged, so the rule lives in one place and every client
-gets the same answer. The cost is that a new day needs a new request, which is
-why the page asks again every minute. That also means it never has to trust the
-browser's clock, and a failed refresh is made good by the next one.
+[docs/design.md](docs/design.md) covers the architecture, the reasons behind
+each choice, and what the app would need before it handles real data. In short:
 
-**A day is a calendar day in UTC.** Everyone sees the same count for the same
-account, and clock changes cannot shift it. The cost is that late in the day in
-the Americas, the page already shows tomorrow's date. It is labelled UTC for
-that reason.
-
-**`asOf` moves the clock, not the data.** The records hold only the latest
-password change and access, so an earlier date is not a view of the past. The
-page says this whenever a date is set.
-
-**One example response serves both test suites.** The Go tests check the API
-against it and the React tests render it, so neither side can change the format
-unnoticed.
-
-**Few dependencies.** The API uses only Go's standard library. The page adds
-TanStack Query, for refreshing, retrying and keeping the last good rows,
-Tailwind for styling, and Lucide icons and the Geist font for looks. Sorting and
-filtering eight rows are plain functions in
-[users.ts](frontend/src/users.ts), not a table library.
-
-**One deployment on one domain.** Vercel serves the page and runs the same Go
-server that runs locally, so there is no CORS to configure and the page can keep
-a strict Content-Security-Policy. Vercel's Go support is still in beta. The
-server is a plain `net/http` program, so it can move elsewhere unchanged.
+| Choice | Why | What it costs |
+| --- | --- | --- |
+| Days are counted in Go, not in the browser | The rule that flags an account lives in one place, so every client gets the same answer | A new day needs a new request, so the page asks again every minute |
+| A day is a calendar day in UTC | Everyone sees the same count for the same account | Late in the day in the Americas, the page already shows tomorrow's date |
+| `asOf` moves the clock, not the records | The records hold only the latest password change and access | An earlier date is not a view of the past |
+| No database | The data is a short list that nobody edits, so there is nothing to set up | Changing the data means changing the code |
+| Few dependencies | The API needs only Go's standard library, and the page has no table or component library | Sorting, filtering and styling are written by hand |
+| One saved response serves both test suites | Neither side can change the format unnoticed | A planned change means updating that file too |
+| One deployment on one domain | There is no CORS to configure, and the page keeps a strict Content-Security-Policy | It relies on Vercel's Go support, which is still in beta |
 
 ## Where things are
 
@@ -185,11 +177,6 @@ frontend/src/
   DayCount.tsx      a day count and its bar
   users.ts          filtering, sorting and the summary
   useUsers.ts       loading and refreshing
+docs/
+  design.md         architecture, decisions and tradeoffs
 ```
-
-## Before using it with real data
-
-- **Sign-in comes first.** A real list of accounts without MFA is a list of
-  targets, so the API must not be open as it is here.
-- **Users who never signed in** need a place in the data. The sample has none.
-- **Longer lists** need paging, with filtering and sorting moved to the API.

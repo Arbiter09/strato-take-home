@@ -1,6 +1,7 @@
 package users
 
 import (
+	"maps"
 	"slices"
 	"strconv"
 	"testing"
@@ -29,13 +30,15 @@ func TestAssessMatchesTheSampleTable(t *testing.T) {
 		{"Human3", "350", "none", false, false},  // Assignment: 70, but the access came 5 days later.
 	}
 
-	sample := Sample()
+	// The accounts added to the sample were all created after that day.
+	day := mustDate(sampleTableDate)
+	sample := slices.DeleteFunc(Sample(), func(u User) bool { return u.Created > day })
 	if len(sample) != len(want) {
 		t.Fatalf("got %d users, want %d", len(sample), len(want))
 	}
 	for i, w := range want {
 		t.Run(w.name, func(t *testing.T) {
-			got := Assess(sample[i], mustDate(sampleTableDate))
+			got := Assess(sample[i], day)
 			if got.Name != w.name {
 				t.Errorf("name = %q, want %q", got.Name, w.name)
 			}
@@ -52,6 +55,38 @@ func TestAssessMatchesTheSampleTable(t *testing.T) {
 				t.Errorf("access stale = %t, want %t", got.AccessStale, w.accessStale)
 			}
 		})
+	}
+}
+
+// The sample has to show the highlighting, so it needs accounts that are past
+// each limit and accounts that are fine. This counts to the day after its last
+// record, because from there every account drifts past the limits.
+func TestSampleHasAccountsOnBothSidesOfEachLimit(t *testing.T) {
+	type past struct{ password, access bool }
+	got := map[past]int{}
+	for _, user := range Sample() {
+		assessed := Assess(user, mustDate("2026-12-23"))
+		got[past{assessed.PasswordStale, assessed.AccessStale}]++
+	}
+	want := map[past]int{
+		{password: false, access: false}: 10,
+		{password: true, access: false}:  3,
+		{password: false, access: true}:  2,
+		{password: true, access: true}:   9,
+	}
+	if !maps.Equal(got, want) {
+		t.Errorf("accounts past each limit = %+v, want %+v", got, want)
+	}
+}
+
+// The page tells its rows apart by ID.
+func TestSampleIDsAreUnique(t *testing.T) {
+	names := map[int]string{}
+	for _, user := range Sample() {
+		if other, taken := names[user.ID]; taken {
+			t.Errorf("%s and %s share ID %d", other, user.Name, user.ID)
+		}
+		names[user.ID] = user.Name
 	}
 }
 

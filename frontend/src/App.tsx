@@ -38,7 +38,7 @@ export function App() {
         ) : (
           !error && (
             // As tall as the text that replaces it, so the page does not jump.
-            <output className="block min-h-33 text-2xl font-semibold tracking-tight sm:min-h-36 sm:text-3xl xl:min-h-27">
+            <output className="block min-h-33 text-2xl font-semibold tracking-tight sm:min-h-36 sm:text-3xl min-[69rem]:min-h-27">
               Loading users…
             </output>
           )
@@ -103,7 +103,7 @@ function CountedTo({ date, fixed, refreshing }: { date: string; fixed: boolean; 
         )
       )}
       <span>
-        Days counted to {date} (UTC){fixed && '. Current records, not a snapshot of that day.'}
+        Days counted to {date} (UTC){fixed && '. Current records, without newer accounts.'}
       </span>
     </p>
   )

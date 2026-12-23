@@ -3,12 +3,12 @@ import type { User } from './api'
 /** One or two sentences about the whole list, for the top of the page. */
 export function summarize(users: User[]): string[] {
   const flagged = users.filter((user) => user.passwordStale || user.accessStale)
-  if (flagged.length === 0) return ['No user has an overdue password or lacks recent access.']
+  if (flagged.length === 0) return ['No user has an old password or lacks recent access.']
 
   const withoutMfa = flagged.filter((user) => !user.mfaEnabled).length
   if (flagged.length === 1) {
     return [
-      `1 of ${users.length} users has an overdue password or no recent access.`,
+      `1 of ${users.length} users has an old password or no recent access.`,
       `That user has ${withoutMfa === 1 ? 'no ' : ''}MFA.`,
     ]
   }
@@ -16,8 +16,8 @@ export function summarize(users: User[]): string[] {
   const everyoneHasBoth = users.every((user) => user.passwordStale && user.accessStale)
   return [
     everyoneHasBoth
-      ? `All ${users.length} users have an overdue password and no recent access.`
-      : `${flagged.length} of ${users.length} users have an overdue password or no recent access.`,
+      ? `All ${users.length} users have an old password and no recent access.`
+      : `${flagged.length} of ${users.length} users have an old password or no recent access.`,
     withoutMfa === 0
       ? 'All of them have MFA.'
       : `${withoutMfa} of them ${withoutMfa === 1 ? 'has' : 'have'} no MFA.`,

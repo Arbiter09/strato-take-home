@@ -12,32 +12,32 @@ describe('summarize', () => {
     [
       'some users flagged',
       sample,
-      ['7 of 8 users have an overdue password or no recent access.', '4 of them have no MFA.'],
+      ['7 of 8 users have an old password or no recent access.', '4 of them have no MFA.'],
     ],
     [
       'everyone flagged for both',
       sample.map((user) => ({ ...user, ...past })),
-      ['All 8 users have an overdue password and no recent access.', '4 of them have no MFA.'],
+      ['All 8 users have an old password and no recent access.', '4 of them have no MFA.'],
     ],
     [
       'everyone flagged, but nobody for both',
       sample.map((user, i) => ({ ...user, passwordStale: i % 2 === 0, accessStale: i % 2 === 1 })),
-      ['8 of 8 users have an overdue password or no recent access.', '4 of them have no MFA.'],
+      ['8 of 8 users have an old password or no recent access.', '4 of them have no MFA.'],
     ],
     [
       'nobody flagged',
       sample.map((user) => ({ ...user, ...within })),
-      ['No user has an overdue password or lacks recent access.'],
+      ['No user has an old password or lacks recent access.'],
     ],
     [
       'exactly one, without MFA',
       sample.map((user) => ({ ...user, ...(user.name === 'Human2' ? past : within) })),
-      ['1 of 8 users has an overdue password or no recent access.', 'That user has no MFA.'],
+      ['1 of 8 users has an old password or no recent access.', 'That user has no MFA.'],
     ],
     [
       'everyone flagged has MFA',
       sample.filter((user) => user.mfaEnabled),
-      ['3 of 4 users have an overdue password or no recent access.', 'All of them have MFA.'],
+      ['3 of 4 users have an old password or no recent access.', 'All of them have MFA.'],
     ],
   ])('%s', (_name, users, sentences) => {
     expect(summarize(users)).toEqual(sentences)

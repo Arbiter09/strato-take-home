@@ -34,7 +34,8 @@ type Props = {
 }
 
 export function UsersTable({ data: { users, asOf, policy }, filters, onFilter }: Props) {
-  // null is the order the API sent, which is the order of the assignment.
+  // null is the order the API sent. It keeps the assignment's users in their
+  // own order.
   const [sort, setSort] = useState<Sort | null>(null)
   const shown = sortUsers(filterUsers(users, filters), sort)
 

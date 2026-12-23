@@ -105,7 +105,7 @@ describe('the table', () => {
     renderApp()
     expect((await tableRows()).map((row) => row[6])).toEqual(['Yes', 'No', 'No', 'Yes', 'No', 'Yes', 'No', 'Yes'])
     expect(screen.getByRole('banner').textContent).toContain(
-      '7 of 8 users have an overdue password or no recent access. 4 of them have no MFA.',
+      '7 of 8 users have an old password or no recent access. 4 of them have no MFA.',
     )
   })
 
@@ -257,7 +257,7 @@ describe('the date counted to', () => {
     const fetchMock = renderApp({ address: '/?asOf=2025-05-18' })
     await tableRows()
     expect(fetchMock.mock.calls[0]![0]).toBe('/api/users?asOf=2025-05-18')
-    expect(document.body.textContent).toContain('Current records, not a snapshot of that day.')
+    expect(document.body.textContent).toContain('Current records, without newer accounts.')
     expect(document.body.textContent).not.toContain('Live')
     expect(screen.getByRole('link', { current: 'page' }).textContent).toBe('May 18 2025')
     expect(screen.getByRole('link', { name: 'Today' }).getAttribute('href')).toBe('/')
