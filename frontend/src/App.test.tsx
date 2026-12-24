@@ -133,6 +133,16 @@ describe('the table', () => {
       'May 23 2025After May 18 2025',
     ])
   })
+
+  test('puts a warning sign on the dates that cannot be right, and on no others', async () => {
+    renderApp()
+    await tableRows()
+    const signs = screen.getByRole('table').querySelectorAll('time + svg')
+    expect(Array.from(signs, (sign) => sign.closest('td')!.textContent)).toEqual([
+      'Jan 3 2022Before create date',
+      'Jun 2 2024Before create date',
+    ])
+  })
 })
 
 test('a heading sorts the table and says which way', async () => {

@@ -61,6 +61,9 @@ React, so the rules on both sides can be tested without a server or a page.
   tells screen readers which limit was passed.
 - An event later than the day counted to has no count and is never highlighted.
   Zero would be wrong there, because it means "that same day".
+- A date from before the account was created cannot be right. It is highlighted
+  in purple, with a warning sign and the words "Before create date". Amber would
+  read as one more passed limit, so purple is used for this and nothing else.
 
 ## The sample data
 

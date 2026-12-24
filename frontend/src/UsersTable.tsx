@@ -1,4 +1,4 @@
-import { ArrowDown, ArrowUp, ChevronsUpDown, ShieldCheck, ShieldOff } from 'lucide-react'
+import { ArrowDown, ArrowUp, ChevronsUpDown, ShieldCheck, ShieldOff, TriangleAlert } from 'lucide-react'
 import { type ReactNode, useState } from 'react'
 import type { UsersResponse } from './api'
 import { DayCount } from './DayCount'
@@ -199,12 +199,24 @@ function SortButton({ column, sort, onClick }: { column: Column; sort: Sort | nu
   )
 }
 
-/** A date, with notes under it when it cannot be right or has no day count. */
+/** A date, with a note under it when it has no day count. One that cannot be right is highlighted and says why. */
 function DateCell({ date, asOf, beforeCreated }: { date: string; asOf: string; beforeCreated?: boolean }) {
+  const time = <time dateTime={date}>{formatDate(date)}</time>
   return (
     <td className={`${CELL} py-3 whitespace-nowrap`}>
-      <time dateTime={date}>{formatDate(date)}</time>
-      {beforeCreated && <p className="mt-0.5 text-xs text-soft">Before create date</p>}
+      {beforeCreated ? (
+        // The negative margins draw the box into the padding around it. That
+        // keeps the date in line with the others and the column no wider.
+        <div className="-mx-1.5 -my-0.5 w-max rounded-md bg-conflict-tint px-1.5 py-0.5 text-conflict forced-colors:border">
+          <p className="flex items-center gap-1 font-semibold">
+            {time}
+            <TriangleAlert className="size-3.5" aria-hidden="true" />
+          </p>
+          <p className="text-xs">Before create date</p>
+        </div>
+      ) : (
+        time
+      )}
       {date > asOf && <p className="mt-0.5 text-xs text-soft">After {formatDate(asOf)}</p>}
     </td>
   )

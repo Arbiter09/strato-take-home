@@ -9,7 +9,7 @@ need attention.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/screenshot-dark.png">
-  <img alt="The page counted to December 24 2026: three summary cards above a table of users. Day counts past a limit are marked in amber, and users within both limits are left plain" src="docs/screenshot-light.png">
+  <img alt="The page counted to December 24 2026: three summary cards above a table of users. Day counts past a limit are marked in amber, a date that cannot be right is highlighted in purple, and users within both limits are left plain" src="docs/screenshot-light.png">
 </picture>
 
 ## What it does
@@ -19,7 +19,7 @@ need attention.
   without a reload.
 - **Highlighting.** Marks passwords over 365 days old and accounts with no
   access for 90 days or more. A bar beside each count shows how far past the
-  limit it is.
+  limit it is. Dates that cannot be right are marked too, in purple.
 - **Filters and sorting.** Three cards count the users with an old password, no
   recent access or no MFA. Pressing a card filters the table by it. Cards
   combine, and any heading sorts.
@@ -99,8 +99,8 @@ The app goes by the dates, so it differs there:
 
 Two users also have dates that cannot both be right. Human3's password was
 changed before the account was created, and so was Foo3 Bar3's last access. The
-app cannot tell which date is wrong, so it keeps the count and puts a note under
-the date.
+app cannot tell which date is wrong, so it keeps the count and highlights the
+date in purple, with the note "Before create date".
 
 The assignment's table also has five password dates in bold, and they do not
 match its own rule of highlighting changes more than a year old. Human1 and

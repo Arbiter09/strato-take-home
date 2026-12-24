@@ -23,6 +23,10 @@
   --color-past-fill: #e17100;
   --color-within: #cbd5e1;
 
+  /* A date that cannot be right. Nothing else is purple. */
+  --color-conflict: #5d0ec0;
+  --color-conflict-tint: #ede9fe;
+
   /* No MFA, and MFA. */
   --color-risk: #a50036;
   --color-risk-tint: #ffe9ec;
@@ -49,6 +53,9 @@
     --color-past-tint: #33270d;
     --color-past-fill: #f59e0b;
     --color-within: #475569;
+
+    --color-conflict: #c4b4ff;
+    --color-conflict-tint: #2e1f57;
 
     --color-risk: #fda4af;
     --color-risk-tint: #3b1420;
