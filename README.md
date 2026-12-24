@@ -102,6 +102,11 @@ changed before the account was created, and so was Foo3 Bar3's last access. The
 app cannot tell which date is wrong, so it keeps the count and puts a note under
 the date.
 
+The assignment's table also has five password dates in bold, and they do not
+match its own rule of highlighting changes more than a year old. Human1 and
+Human3 are bold at 350 days, while Foo Bar1, Foo2 Bar2 and Foo Bar4 are not, at
+1,200 days or more. The app follows the rule and does not copy the bold.
+
 ## The sample data
 
 Counted to today, all eight of the assignment's users are past both limits,
