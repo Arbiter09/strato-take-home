@@ -42,8 +42,8 @@ export function FilterCards({ data: { users, policy }, filters, onChange }: Prop
         label="No MFA"
         count={count((user) => !user.mfaEnabled)}
         total={users.length}
-        pressed={filters.mfa === 'no'}
-        onClick={() => onChange({ ...filters, mfa: filters.mfa === 'no' ? 'all' : 'no' })}
+        pressed={filters.noMfa}
+        onClick={() => onChange({ ...filters, noMfa: !filters.noMfa })}
       />
     </section>
   )

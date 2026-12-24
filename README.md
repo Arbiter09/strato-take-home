@@ -9,7 +9,7 @@ need attention.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/screenshot-dark.png">
-  <img alt="The page counted to December 23 2026: three summary cards above a table of users. Day counts past a limit are marked in amber, and users within both limits are left plain" src="docs/screenshot-light.png">
+  <img alt="The page counted to December 24 2026: three summary cards above a table of users. Day counts past a limit are marked in amber, and users within both limits are left plain" src="docs/screenshot-light.png">
 </picture>
 
 ## What it does
@@ -20,9 +20,9 @@ need attention.
 - **Highlighting.** Marks passwords over 365 days old and accounts with no
   access for 90 days or more. A bar beside each count shows how far past the
   limit it is.
-- **Filters and sorting.** The cards at the top count what needs attention and
-  filter the table when pressed. They combine with the MFA filter, and any
-  heading sorts.
+- **Filters and sorting.** Three cards count the users with an old password, no
+  recent access or no MFA. Pressing a card filters the table by it. Cards
+  combine, and any heading sorts.
 - **Counts for any day.** Pick a day in the calendar, or add `?asOf=2025-05-18`
   to the page or the API. An earlier day leaves out accounts that did not exist
   yet. A later one shows who will be past a limit by then if nothing changes.
@@ -176,7 +176,7 @@ frontend/src/
   DatePicker.tsx    the calendar and its two shortcuts
   FilterCards.tsx   the three cards, which are also filters
   UsersTable.tsx    the table and sorting
-  Toolbar.tsx       the MFA filter above the table
+  Toolbar.tsx       the user count and "Clear filters", above the table
   DayCount.tsx      a day count and its bar
   users.ts          filtering, sorting and the summary
   useUsers.ts       loading and refreshing

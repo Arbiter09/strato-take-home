@@ -171,9 +171,10 @@ describe('filters', () => {
     renderApp()
     await tableRows()
 
-    await user.click(screen.getByRole('radio', { name: 'Yes (4)' }))
+    await user.click(card(/^No MFA/))
+    expect(await names()).toEqual(['Foo1 Bar1', 'Foo2 Bar2', 'Foo Bar4', 'Human2'])
     await user.click(card(/^No access in 90\+ days/))
-    expect(await names()).toEqual(['Foo Bar1', 'Foo3 Bar3', 'Human1'])
+    expect(await names()).toEqual(['Foo1 Bar1', 'Foo2 Bar2', 'Foo Bar4'])
     const result = screen.getByRole('status')
     expect(result.textContent).toBe('Showing 3 of 8 users')
 
@@ -187,7 +188,7 @@ describe('filters', () => {
     const user = userEvent.setup()
     renderApp({ replies: [ok({ ...sample, users: sample.users.filter((u) => u.name === 'Foo Bar1') })] })
     await tableRows()
-    await user.click(screen.getByRole('radio', { name: 'No (0)' }))
+    await user.click(card(/^No MFA/))
     expect(screen.getByRole('table').textContent).toContain('No users match these filters.')
   })
 
@@ -225,23 +226,8 @@ describe('filters', () => {
     expect(pressed()).toEqual([true, false, true])
     await user.click(cards[2]!)
     expect(pressed()).toEqual([true, false, false])
-    await user.click(screen.getByRole('radio', { name: 'Yes (4)' }))
-    expect(pressed()).toEqual([true, false, false])
     await user.click(cards[0]!)
     expect(pressed()).toEqual([false, false, false])
-  })
-
-  test('the No MFA card and the MFA switch are the same filter', async () => {
-    const user = userEvent.setup()
-    renderApp()
-    await tableRows()
-
-    await user.click(card(/^No MFA/))
-    expect(screen.getByRole<HTMLInputElement>('radio', { name: 'No (4)' }).checked).toBe(true)
-    expect(await names()).toEqual(['Foo1 Bar1', 'Foo2 Bar2', 'Foo Bar4', 'Human2'])
-
-    await user.click(screen.getByRole('radio', { name: 'All (8)' }))
-    expect(card(/^No MFA/).getAttribute('aria-pressed')).toBe('false')
   })
 })
 
@@ -287,7 +273,7 @@ describe('the date counted to', () => {
   test('moves when a day is picked, keeps the filters, and moves back with the Back button', async () => {
     const fetchMock = renderApp({ replies: [ok(sample), ok(nextDay), ok(sample)] })
     await tableRows()
-    await userEvent.click(screen.getByRole('radio', { name: 'No (4)' }))
+    await userEvent.click(screen.getByRole('button', { name: /^No MFA/ }))
 
     pick('2025-05-19')
     await vi.waitFor(() => expect(countedTo()).toBe('May 19 2025'))

@@ -140,6 +140,13 @@ picked a moment ago is not fetched again. The cost is a small hook,
 [useAsOf.ts](../frontend/src/useAsOf.ts), that keeps the page and its address in
 step.
 
+### The cards are the only filters
+
+Each card counts a problem and filters the table by it. With a second set of
+filters above the table, the same filter would have two controls. The cost is
+that nothing filters for users who do have MFA. Sorting by that column groups
+them instead.
+
 ### There is no database
 
 The brief asks for one endpoint and one page, and the data is a short list that
@@ -164,8 +171,8 @@ are plain functions in [users.ts](../frontend/src/users.ts), not a table
 library.
 
 A component library such as Material UI pays off with many forms and dialogs.
-This page has one table and three cards, and the browser's own buttons and radio
-buttons bring keyboard support with them. The cost is more styling by hand.
+This page has one table and three cards, and the browser's own buttons and date
+field bring keyboard support with them. The cost is more styling by hand.
 
 ### One deployment on one domain
 

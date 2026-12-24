@@ -47,7 +47,7 @@ export function UsersTable({ data: { users, asOf, policy }, filters, onFilter }:
 
   return (
     <Panel
-      toolbar={<Toolbar users={users} shown={shown.length} filters={filters} onFilter={onFilter} />}
+      toolbar={<Toolbar shown={shown.length} total={users.length} filters={filters} onFilter={onFilter} />}
       sort={sort}
       onSort={(key) => setSort(nextSort(sort, key))}
     >
@@ -107,7 +107,7 @@ export function UsersTable({ data: { users, asOf, policy }, filters, onFilter }:
 /** The real headings over grey rows, shown while the users load. */
 export function UsersTablePlaceholder() {
   return (
-    <Panel toolbar={<div className="h-17 sm:h-9" />}>
+    <Panel toolbar={<div className="h-5" />}>
       {Array.from({ length: 8 }, (_, row) => (
         <tr key={row} aria-hidden="true">
           {COLUMNS.map((column) => (

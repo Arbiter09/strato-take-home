@@ -31,20 +31,20 @@ export function firstCreateDate(users: User[]): string | undefined {
 }
 
 export type Filters = {
-  mfa: 'all' | 'yes' | 'no'
   passwordStale: boolean
   accessStale: boolean
+  noMfa: boolean
 }
 
-export const NO_FILTERS: Filters = { mfa: 'all', passwordStale: false, accessStale: false }
+export const NO_FILTERS: Filters = { passwordStale: false, accessStale: false, noMfa: false }
 
 /** Keeps the users that match every filter in use. */
 export function filterUsers(users: User[], filters: Filters): User[] {
   return users.filter(
     (user) =>
-      (filters.mfa === 'all' || user.mfaEnabled === (filters.mfa === 'yes')) &&
       (!filters.passwordStale || user.passwordStale) &&
-      (!filters.accessStale || user.accessStale),
+      (!filters.accessStale || user.accessStale) &&
+      (!filters.noMfa || !user.mfaEnabled),
   )
 }
 

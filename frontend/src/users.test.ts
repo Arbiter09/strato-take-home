@@ -53,15 +53,18 @@ describe('filterUsers', () => {
   })
 
   test('filters by each condition', () => {
-    expect(names({ mfa: 'yes' })).toEqual(['Foo Bar1', 'Foo3 Bar3', 'Human1', 'Human3'])
-    expect(names({ mfa: 'no' })).toEqual(['Foo1 Bar1', 'Foo2 Bar2', 'Foo Bar4', 'Human2'])
     expect(names({ passwordStale: true })).not.toContain('Human1')
     expect(names({ accessStale: true })).not.toContain('Human2')
+    expect(names({ noMfa: true })).toEqual(['Foo1 Bar1', 'Foo2 Bar2', 'Foo Bar4', 'Human2'])
   })
 
   test('combines conditions, so each one narrows the list', () => {
-    expect(names({ mfa: 'yes', accessStale: true })).toEqual(['Foo Bar1', 'Foo3 Bar3', 'Human1'])
-    expect(names({ mfa: 'yes', accessStale: true, passwordStale: true })).toEqual(['Foo Bar1', 'Foo3 Bar3'])
+    const byAccess = names({ accessStale: true })
+    const andPassword = names({ accessStale: true, passwordStale: true })
+    const andNoMfa = names({ accessStale: true, passwordStale: true, noMfa: true })
+    expect(byAccess).toEqual(['Foo Bar1', 'Foo1 Bar1', 'Foo2 Bar2', 'Foo3 Bar3', 'Foo Bar4', 'Human1'])
+    expect(andPassword).toEqual(['Foo Bar1', 'Foo1 Bar1', 'Foo2 Bar2', 'Foo3 Bar3', 'Foo Bar4'])
+    expect(andNoMfa).toEqual(['Foo1 Bar1', 'Foo2 Bar2', 'Foo Bar4'])
   })
 })
 
